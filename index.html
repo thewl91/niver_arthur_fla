@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
   <title>Aniversário do Arthur - Telão Interativo</title>
 
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
@@ -18,8 +18,25 @@
       --text-light: #fafafa;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Montserrat', sans-serif; }
-    body { background: var(--bg-dark); color: var(--text-light); overflow: hidden; height: 100vh; width: 100vw; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Montserrat', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background: var(--bg-dark);
+      color: var(--text-light);
+      height: 100vh;
+      width: 100vw;
+      touch-action: manipulation;
+    }
+
+    body {
+      overflow: hidden;
+    }
 
     /* ================= TELA DO TELÃO (SLIDESHOW) ================= */
     #screen-tv {
@@ -108,6 +125,7 @@
     #screen-guest {
       display: none; width: 100%; height: 100%; overflow-y: auto;
       background: #09090b; padding: 20px 16px 60px;
+      touch-action: pan-y;
     }
     .guest-container { max-width: 480px; margin: 0 auto; }
     .guest-header { text-align: center; margin-bottom: 20px; }
@@ -151,7 +169,7 @@
     }
     #guest-canvas {
       max-width: 100%; max-height: 420px; width: auto; height: auto;
-      border-radius: 12px; border: 2px solid #3f3f46; background: #111;
+      border-radius: 12px; border: 2px solid #3f3f46; background: #fff;
       touch-action: none;
     }
     .adjust-controls {
@@ -269,18 +287,18 @@
           <canvas id="guest-canvas"></canvas>
           <p style="font-size:0.72rem; color:#a1a1aa; margin-top:6px;">Arraste com 1 dedo, faça pinça com 2 dedos ou use os botões:</p>
           <div class="adjust-controls">
-            <button onclick="adjustPhoto(0, -0.10, 0)">⬆️ Subir</button>
-            <button onclick="adjustPhoto(0, 0.10, 0)">⬇️ Descer</button>
-            <button onclick="resetPhoto()">🔄 Centralizar</button>
-            <button onclick="adjustPhoto(-0.10, 0, 0)">⬅️ Esquerda</button>
-            <button onclick="adjustPhoto(0.10, 0, 0)">➡️ Direita</button>
-            <button onclick="adjustPhoto(0, 0, 0.2)">➕ Zoom</button>
-            <button onclick="adjustPhoto(0, 0, -0.2)">➖ Zoom</button>
+            <button type="button" onclick="adjustPhoto(0, -0.10, 0)">⬆️ Subir</button>
+            <button type="button" onclick="adjustPhoto(0, 0.10, 0)">⬇️ Descer</button>
+            <button type="button" onclick="resetPhoto()">🔄 Centralizar</button>
+            <button type="button" onclick="adjustPhoto(-0.10, 0, 0)">⬅️ Esquerda</button>
+            <button type="button" onclick="adjustPhoto(0.10, 0, 0)">➡️ Direita</button>
+            <button type="button" onclick="adjustPhoto(0, 0, 0.2)">➕ Zoom</button>
+            <button type="button" onclick="adjustPhoto(0, 0, -0.2)">➖ Zoom</button>
           </div>
         </div>
       </div>
 
-      <button id="btn-send-photo" class="btn btn-success" disabled onclick="sendPhotoToTV()">
+      <button id="btn-send-photo" type="button" class="btn btn-success" disabled onclick="sendPhotoToTV()">
         🚀 Enviar Foto para o Telão
       </button>
       <p id="guest-feedback" style="text-align:center; margin-top:12px; font-weight:700; font-size:0.9rem;"></p>
@@ -292,7 +310,7 @@
     <div class="admin-box">
       <div class="admin-header">
         <h3>⚙️ Painel do Administrador</h3>
-        <button class="btn btn-secondary" style="width:auto; padding:8px 14px;" onclick="closeAdmin()">✕ Fechar</button>
+        <button type="button" class="btn btn-secondary" style="width:auto; padding:8px 14px;" onclick="closeAdmin()">✕ Fechar</button>
       </div>
 
       <div class="admin-grid">
@@ -323,10 +341,10 @@
       </div>
 
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-        <button class="btn btn-primary" style="flex:1;" onclick="exportSlideshowVideo()">
+        <button type="button" class="btn btn-primary" style="flex:1;" onclick="exportSlideshowVideo()">
           🎬 Gerar Vídeo do Slide (MP4 / WebM)
         </button>
-        <button class="btn btn-secondary" style="width:auto;" onclick="clearAllPhotos()">
+        <button type="button" class="btn btn-secondary" style="width:auto;" onclick="clearAllPhotos()">
           🗑️ Limpar Todas
         </button>
       </div>
@@ -338,6 +356,23 @@
   </div>
 
   <script>
+    // Impede zoom de dois toques na página inteira (mantendo o zoom apenas na foto do canvas)
+    let lastTouchEnd = 0;
+    document.addEventListener("touchend", (e) => {
+      if (e.target && e.target.id === "guest-canvas") return;
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) {
+        e.preventDefault();
+      }
+      lastTouchEnd = now;
+    }, { passive: false });
+
+    document.addEventListener("gesturestart", (e) => {
+      if (!e.target || e.target.id !== "guest-canvas") {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
     const PEER_CONFIG = {
       debug: 1,
       config: {
@@ -366,12 +401,12 @@
       {
         name: "Moldura 1",
         src: "moldura1.jpg",
-        hole: { x: 0.285, y: 0.292, w: 0.665, h: 0.530, r: 28 }
+        hole: { x: 0.275, y: 0.285, w: 0.655, h: 0.525, r: 26 }
       },
       {
         name: "Moldura 2",
         src: "moldura2.jpg",
-        hole: { x: 0.115, y: 0.180, w: 0.770, h: 0.630, r: 28 }
+        hole: { x: 0.120, y: 0.185, w: 0.760, h: 0.615, r: 26 }
       }
     ];
 
@@ -580,12 +615,12 @@
     }
 
     /* =====================================================================
-       MODO CONVIDADO: PROPORÇÃO ORIGINAL + RECORTE DO BRANCO + PINÇA/ARRASTE
+       MODO CONVIDADO: PROPORÇÃO ORIGINAL + MOLDURA MULTIPLY + PINÇA/ARRASTE
        ===================================================================== */
     let guestPeer = null;
     let hostConn = null;
     let selectedFrameIndex = 0;
-    let processedFrames = [];
+    let loadedFrameImgs = [];
     let frameDimensions = [];
     let userRawImage = null;
 
@@ -593,7 +628,7 @@
     let isDragging = false;
     let lastPointer = { x: 0, y: 0 };
 
-    function createCutoutFrame(rawImg, frameIdx) {
+    function computeFrameDimensions(rawImg, frameIdx) {
       const maxSide = 1200;
       const ratio = rawImg.width / rawImg.height;
       let W, H;
@@ -607,66 +642,6 @@
       }
 
       frameDimensions[frameIdx] = { W, H };
-
-      const offCanvas = document.createElement("canvas");
-      offCanvas.width = W;
-      offCanvas.height = H;
-      const ctx = offCanvas.getContext("2d");
-      ctx.drawImage(rawImg, 0, 0, W, H);
-
-      const hole = FRAMES_CONFIG[frameIdx].hole;
-      const hx = Math.round(hole.x * W);
-      const hy = Math.round(hole.y * H);
-      const hw = Math.round(hole.w * W);
-      const hh = Math.round(hole.h * H);
-
-      const imgData = ctx.getImageData(hx, hy, hw, hh);
-      const data = imgData.data;
-
-      const visited = new Uint8Array(hw * hh);
-      const queue = [];
-
-      let bestIdx = Math.floor(hh / 2) * hw + Math.floor(hw / 2);
-      let bestSum = -1;
-      for (let y = Math.floor(hh * 0.25); y < Math.floor(hh * 0.75); y += 4) {
-        for (let x = Math.floor(hw * 0.25); x < Math.floor(hw * 0.75); x += 4) {
-          const idx = y * hw + x;
-          const p4 = idx * 4;
-          const sum = data[p4] + data[p4 + 1] + data[p4 + 2];
-          if (sum > bestSum) {
-            bestSum = sum;
-            bestIdx = idx;
-          }
-        }
-      }
-
-      queue.push(bestIdx);
-      visited[bestIdx] = 1;
-
-      const isNearWhite = (pxIdx) => {
-        const i = pxIdx * 4;
-        return data[i] > 230 && data[i + 1] > 230 && data[i + 2] > 230;
-      };
-
-      let head = 0;
-      while (head < queue.length) {
-        const curr = queue[head++];
-        if (!isNearWhite(curr)) continue;
-
-        const p4 = curr * 4;
-        data[p4 + 3] = 0;
-
-        const x = curr % hw;
-        const y = (curr - x) / hw;
-
-        if (x > 0 && !visited[curr - 1]) { visited[curr - 1] = 1; queue.push(curr - 1); }
-        if (x < hw - 1 && !visited[curr + 1]) { visited[curr + 1] = 1; queue.push(curr + 1); }
-        if (y > 0 && !visited[curr - hw]) { visited[curr - hw] = 1; queue.push(curr - hw); }
-        if (y < hh - 1 && !visited[curr + hw]) { visited[curr + hw] = 1; queue.push(curr + hw); }
-      }
-
-      ctx.putImageData(imgData, hx, hy);
-      return offCanvas;
     }
 
     function connectToHost(hostId) {
@@ -701,7 +676,8 @@
         img.crossOrigin = "anonymous";
         img.src = f.src;
         img.onload = () => {
-          processedFrames[idx] = createCutoutFrame(img, idx);
+          loadedFrameImgs[idx] = img;
+          computeFrameDimensions(img, idx);
           if (userRawImage) composeGuestImage();
         };
       });
@@ -788,6 +764,7 @@
       canvas.addEventListener("touchstart", (e) => {
         if (!userRawImage) return;
         e.preventDefault();
+        e.stopPropagation();
 
         if (e.touches.length === 1) {
           isDragging = true;
@@ -804,6 +781,7 @@
       canvas.addEventListener("touchmove", (e) => {
         if (!userRawImage) return;
         e.preventDefault();
+        e.stopPropagation();
 
         const { hw, hh } = getCanvasScale();
 
@@ -878,7 +856,7 @@
       const canvas = document.getElementById("guest-canvas");
       const ctx = canvas.getContext("2d");
       const frameCfg = FRAMES_CONFIG[selectedFrameIndex];
-      const frameCanvas = processedFrames[selectedFrameIndex];
+      const rawFrameImg = loadedFrameImgs[selectedFrameIndex];
       const dims = frameDimensions[selectedFrameIndex] || { W: 900, H: 1200 };
 
       canvas.width = dims.W;
@@ -925,8 +903,11 @@
         ctx.restore();
       }
 
-      if (frameCanvas) {
-        ctx.drawImage(frameCanvas, 0, 0, dims.W, dims.H);
+      if (rawFrameImg) {
+        ctx.save();
+        ctx.globalCompositeOperation = "multiply";
+        ctx.drawImage(rawFrameImg, 0, 0, dims.W, dims.H);
+        ctx.restore();
       }
     }
 
@@ -996,8 +977,8 @@
         card.innerHTML = `
           <img src="${p.dataUrl}" alt="Foto">
           <div class="admin-photo-btns">
-            <button class="btn-mini btn-wpp" onclick="shareWhatsApp('${p.id}')">WhatsApp</button>
-            <button class="btn-mini btn-del" onclick="removePhoto('${p.id}')">Excluir</button>
+            <button type="button" class="btn-mini btn-wpp" onclick="shareWhatsApp('${p.id}')">WhatsApp</button>
+            <button type="button" class="btn-mini btn-del" onclick="removePhoto('${p.id}')">Excluir</button>
           </div>
         `;
         container.appendChild(card);
