@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Aniversário do Arthur - Telão Interativo</title>
-  
+
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800;900&display=swap" rel="stylesheet">
@@ -149,8 +149,9 @@
       margin-top: 14px; text-align: center; display: none;
     }
     #guest-canvas {
-      max-width: 100%; max-height: 380px; border-radius: 12px;
-      border: 2px solid #3f3f46; background: #111; touch-action: none;
+      max-width: 100%; max-height: 420px; width: auto; height: auto;
+      border-radius: 12px; border: 2px solid #3f3f46; background: #111;
+      touch-action: none;
     }
     .adjust-controls {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;
@@ -239,12 +240,12 @@
         <span class="step-title">1. Escolha a Moldura</span>
         <div class="frames-grid">
           <div class="frame-option selected" data-frame="0" onclick="selectFrame(0)">
-            <img src="moldura1.jpg" alt="Moldura Horizontal" onerror="this.src='https://placehold.co/300x200/b91c1c/fff?text=Moldura+1'">
-            <span>Moldura Horizontal</span>
+            <img src="moldura1.jpg" alt="Moldura 1" onerror="this.src='https://placehold.co/300x200/b91c1c/fff?text=Moldura+1'">
+            <span>Moldura 1</span>
           </div>
           <div class="frame-option" data-frame="1" onclick="selectFrame(1)">
-            <img src="moldura2.jpg" alt="Moldura Vertical" onerror="this.src='https://placehold.co/200x300/b91c1c/fff?text=Moldura+2'">
-            <span>Moldura Vertical</span>
+            <img src="moldura2.jpg" alt="Moldura 2" onerror="this.src='https://placehold.co/200x300/b91c1c/fff?text=Moldura+2'">
+            <span>Moldura 2</span>
           </div>
         </div>
       </div>
@@ -362,14 +363,14 @@
        ===================================================================== */
     const FRAMES_CONFIG = [
       {
-        name: "Moldura Horizontal",
+        name: "Moldura 1",
         src: "moldura1.jpg",
-        hole: { x: 0.258, y: 0.285, w: 0.668, h: 0.515, r: 28 }
+        hole: { x: 0.305, y: 0.295, w: 0.625, h: 0.505, r: 28 }
       },
       {
-        name: "Moldura Vertical",
+        name: "Moldura 2",
         src: "moldura2.jpg",
-        hole: { x: 0.125, y: 0.195, w: 0.750, h: 0.590, r: 28 }
+        hole: { x: 0.145, y: 0.195, w: 0.710, h: 0.595, r: 28 }
       }
     ];
 
@@ -578,23 +579,33 @@
     }
 
     /* =====================================================================
-       MODO CONVIDADO: RECORTE REAL DO MIOLO BRANCO DA MOLDURA + AJUSTE LIVRE
+       MODO CONVIDADO: PROPORÇÃO ORIGINAL + RECORTE DO BRANCO + AJUSTE LIVRE
        ===================================================================== */
     let guestPeer = null;
     let hostConn = null;
     let selectedFrameIndex = 0;
-    let processedFrames = []; // Canvas com o centro branco já recortado para transparência real
+    let processedFrames = [];
+    let frameDimensions = [];
     let userRawImage = null;
 
-    // offsetX e offsetY são normalizados (-1 a +1) relativos à folga disponível do zoom
     let photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
     let isDragging = false;
     let lastPointer = { x: 0, y: 0 };
 
     function createCutoutFrame(rawImg, frameIdx) {
-      const isHorizontal = frameIdx === 0;
-      const W = isHorizontal ? 1280 : 853;
-      const H = isHorizontal ? 853 : 1280;
+      const maxSide = 1200;
+      const ratio = rawImg.width / rawImg.height;
+      let W, H;
+
+      if (ratio >= 1) {
+        W = maxSide;
+        H = Math.round(maxSide / ratio);
+      } else {
+        H = maxSide;
+        W = Math.round(maxSide * ratio);
+      }
+
+      frameDimensions[frameIdx] = { W, H };
 
       const offCanvas = document.createElement("canvas");
       offCanvas.width = W;
@@ -602,7 +613,6 @@
       const ctx = offCanvas.getContext("2d");
       ctx.drawImage(rawImg, 0, 0, W, H);
 
-      // Remove apenas o miolo branco interno da moldura para a foto aparecer nítida por baixo
       const hole = FRAMES_CONFIG[frameIdx].hole;
       const hx = Math.round(hole.x * W);
       const hy = Math.round(hole.y * H);
@@ -612,19 +622,30 @@
       const imgData = ctx.getImageData(hx, hy, hw, hh);
       const data = imgData.data;
 
-      // Flood-fill a partir do centro do retângulo branco para apagar apenas o miolo branco
       const visited = new Uint8Array(hw * hh);
       const queue = [];
 
-      const centerX = Math.floor(hw / 2);
-      const centerY = Math.floor(hh / 2);
-      const startIdx = centerY * hw + centerX;
-      queue.push(startIdx);
-      visited[startIdx] = 1;
+      // Procura o pixel mais claro dentro da região central do recorte para iniciar o flood-fill
+      let bestIdx = Math.floor(hh / 2) * hw + Math.floor(hw / 2);
+      let bestSum = -1;
+      for (let y = Math.floor(hh * 0.25); y < Math.floor(hh * 0.75); y += 4) {
+        for (let x = Math.floor(hw * 0.25); x < Math.floor(hw * 0.75); x += 4) {
+          const idx = y * hw + x;
+          const p4 = idx * 4;
+          const sum = data[p4] + data[p4 + 1] + data[p4 + 2];
+          if (sum > bestSum) {
+            bestSum = sum;
+            bestIdx = idx;
+          }
+        }
+      }
+
+      queue.push(bestIdx);
+      visited[bestIdx] = 1;
 
       const isNearWhite = (pxIdx) => {
         const i = pxIdx * 4;
-        return data[i] > 235 && data[i + 1] > 235 && data[i + 2] > 235;
+        return data[i] > 230 && data[i + 1] > 230 && data[i + 2] > 230;
       };
 
       let head = 0;
@@ -633,7 +654,7 @@
         if (!isNearWhite(curr)) continue;
 
         const p4 = curr * 4;
-        data[p4 + 3] = 0; // Transparente
+        data[p4 + 3] = 0;
 
         const x = curr % hw;
         const y = (curr - x) / hw;
@@ -789,21 +810,19 @@
       const ctx = canvas.getContext("2d");
       const frameCfg = FRAMES_CONFIG[selectedFrameIndex];
       const frameCanvas = processedFrames[selectedFrameIndex];
+      const dims = frameDimensions[selectedFrameIndex] || { W: 900, H: 1200 };
 
-      const isHorizontal = selectedFrameIndex === 0;
-      const W = isHorizontal ? 1280 : 853;
-      const H = isHorizontal ? 853 : 1280;
-      canvas.width = W;
-      canvas.height = H;
+      canvas.width = dims.W;
+      canvas.height = dims.H;
 
-      ctx.clearRect(0, 0, W, H);
+      ctx.clearRect(0, 0, dims.W, dims.H);
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, dims.W, dims.H);
 
-      const hx = frameCfg.hole.x * W;
-      const hy = frameCfg.hole.y * H;
-      const hw = frameCfg.hole.w * W;
-      const hh = frameCfg.hole.h * H;
+      const hx = frameCfg.hole.x * dims.W;
+      const hy = frameCfg.hole.y * dims.H;
+      const hw = frameCfg.hole.w * dims.W;
+      const hh = frameCfg.hole.h * dims.H;
       const hr = frameCfg.hole.r || 24;
 
       if (userRawImage) {
@@ -812,7 +831,6 @@
         ctx.roundRect(hx, hy, hw, hh, hr);
         ctx.clip();
 
-        // Base "cover" para preencher 100% da área da moldura sem deixar borda branca
         const imgRatio = userRawImage.width / userRawImage.height;
         const holeRatio = hw / hh;
         let baseW, baseH;
@@ -828,7 +846,6 @@
         const drawW = baseW * photoTransform.zoom;
         const drawH = baseH * photoTransform.zoom;
 
-        // Limita o deslocamento para que a foto nunca saia de dentro do quadro
         const maxOffsetX = Math.max(hw * 0.35, (drawW - hw) / 2);
         const maxOffsetY = Math.max(hh * 0.35, (drawH - hh) / 2);
 
@@ -839,9 +856,8 @@
         ctx.restore();
       }
 
-      // Desenha a moldura com o miolo branco já recortado por cima da foto
       if (frameCanvas) {
-        ctx.drawImage(frameCanvas, 0, 0, W, H);
+        ctx.drawImage(frameCanvas, 0, 0, dims.W, dims.H);
       }
     }
 
