@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Aniversário do Arthur - Telão Interativo</title>
   
-  <!-- Bibliotecas via CDN (Zero instalação, funciona direto no GitHub Pages) -->
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800;900&display=swap" rel="stylesheet">
@@ -44,7 +43,6 @@
       transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* Animações de Slide escolhidas pelo Admin */
     .anim-fade-enter { opacity: 0; transform: scale(0.96); }
     .anim-fade-active { opacity: 1; transform: scale(1); }
     .anim-fade-exit { opacity: 0; transform: scale(1.04); }
@@ -57,7 +55,6 @@
     .anim-zoom-active { opacity: 1; transform: scale(1) rotate(0deg); }
     .anim-zoom-exit { opacity: 0; transform: scale(1.4); }
 
-    /* Badge de Status / Boas-vindas */
     #empty-state {
       text-align: center; padding: 40px;
       background: rgba(24, 24, 27, 0.85);
@@ -67,7 +64,6 @@
     #empty-state h1 { font-size: 2.4rem; font-weight: 900; color: #fff; text-transform: uppercase; margin-bottom: 12px; }
     #empty-state p { font-size: 1.1rem; color: #d4d4d8; line-height: 1.5; }
 
-    /* Widget Flutuante do QR Code no Telão */
     #qr-widget {
       position: fixed; bottom: 24px; right: 24px; z-index: 50;
       background: rgba(255, 255, 255, 0.96); color: #09090b;
@@ -89,7 +85,6 @@
       background: #eab308; margin-right: 4px;
     }
 
-    /* Botão discreto de Admin no canto superior esquerdo */
     #btn-open-admin {
       position: fixed; top: 18px; left: 18px; z-index: 60;
       background: rgba(24, 24, 27, 0.7); color: #a1a1aa;
@@ -100,7 +95,6 @@
     }
     #btn-open-admin:hover { background: var(--primary); color: #fff; }
 
-    /* Notificação quando chega foto nova */
     #toast-new-photo {
       position: fixed; top: 24px; right: 24px; z-index: 70;
       background: #16a34a; color: #fff; padding: 12px 22px;
@@ -113,7 +107,7 @@
     /* ================= TELA DO CONVIDADO (CELULAR) ================= */
     #screen-guest {
       display: none; width: 100%; height: 100%; overflow-y: auto;
-      background: #09090b; padding: 20px 16px 50px;
+      background: #09090b; padding: 20px 16px 60px;
     }
     .guest-container { max-width: 480px; margin: 0 auto; }
     .guest-header { text-align: center; margin-bottom: 20px; }
@@ -129,7 +123,6 @@
       color: #f43f5e; margin-bottom: 12px; display: block;
     }
 
-    /* Seletor de Molduras */
     .frames-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .frame-option {
       border: 3px solid #27272a; border-radius: 12px; padding: 6px;
@@ -139,7 +132,6 @@
     .frame-option img { width: 100%; height: 110px; object-fit: contain; border-radius: 8px; }
     .frame-option span { display: block; font-size: 0.78rem; font-weight: 700; margin-top: 6px; }
 
-    /* Botões de Câmera e Galeria */
     .photo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .btn {
       border: none; border-radius: 12px; padding: 14px 12px;
@@ -153,21 +145,21 @@
     .btn-success { background: #16a34a; color: #fff; font-size: 1rem; padding: 16px; }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    /* Preview da Montagem */
     #guest-preview-wrap {
       margin-top: 14px; text-align: center; display: none;
     }
     #guest-canvas {
-      max-width: 100%; max-height: 360px; border-radius: 12px;
-      border: 2px solid #3f3f46; background: #000;
+      max-width: 100%; max-height: 380px; border-radius: 12px;
+      border: 2px solid #3f3f46; background: #111; touch-action: none;
     }
     .adjust-controls {
-      display: flex; gap: 8px; justify-content: center; margin-top: 10px; flex-wrap: wrap;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;
     }
     .adjust-controls button {
-      background: #27272a; color: #fff; border: none; padding: 8px 12px;
+      background: #27272a; color: #fff; border: none; padding: 9px 8px;
       border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer;
     }
+    .adjust-controls button:active { background: #3f3f46; }
 
     /* ================= MODAL DO ADMINISTRADOR ================= */
     #admin-modal {
@@ -191,7 +183,6 @@
       background: #09090b; border: 1px solid #3f3f46; color: #fff; font-weight: 600;
     }
 
-    /* Lista de Fotos no Admin */
     .admin-photos-grid {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
       gap: 12px; margin-top: 14px;
@@ -209,7 +200,6 @@
     .btn-wpp { background: #22c55e; }
     .btn-del { background: #ef4444; }
 
-    /* Barra de Progresso do Vídeo MP4 */
     #export-status {
       display: none; margin-top: 12px; padding: 12px; border-radius: 10px;
       background: rgba(225, 29, 72, 0.15); border: 1px solid var(--primary);
@@ -231,7 +221,6 @@
       </div>
     </div>
 
-    <!-- QR Code fixo na tela -->
     <div id="qr-widget">
       <div id="qrcode-box"></div>
       <span><i id="connection-dot"></i>Escaneie para<br>mandar sua foto!</span>
@@ -246,7 +235,6 @@
         <p id="guest-conn-status">Conectando ao telão da festa...</p>
       </div>
 
-      <!-- Passo 1: Escolher Moldura -->
       <div class="card">
         <span class="step-title">1. Escolha a Moldura</span>
         <div class="frames-grid">
@@ -261,7 +249,6 @@
         </div>
       </div>
 
-      <!-- Passo 2: Tirar Foto ou Galeria -->
       <div class="card">
         <span class="step-title">2. Sua Foto</span>
         <div class="photo-actions">
@@ -273,25 +260,24 @@
           </button>
         </div>
 
-        <!-- Inputs ocultos -->
         <input type="file" id="input-camera" accept="image/*" capture="environment" style="display:none" onchange="handleGuestPhoto(event)">
         <input type="file" id="input-gallery" accept="image/*" style="display:none" onchange="handleGuestPhoto(event)">
 
-        <!-- Preview e Ajuste -->
         <div id="guest-preview-wrap">
           <canvas id="guest-canvas"></canvas>
+          <p style="font-size:0.72rem; color:#a1a1aa; margin-top:6px;">Arraste com o dedo na foto ou use os botões abaixo:</p>
           <div class="adjust-controls">
-            <button onclick="adjustPhoto(0, -15, 0)">⬆️ Subir</button>
-            <button onclick="adjustPhoto(0, 15, 0)">⬇️ Descer</button>
-            <button onclick="adjustPhoto(-15, 0, 0)">⬅️ Esq</button>
-            <button onclick="adjustPhoto(15, 0, 0)">➡️ Dir</button>
-            <button onclick="adjustPhoto(0, 0, 0.1)">➕ Zoom</button>
-            <button onclick="adjustPhoto(0, 0, -0.1)">➖ Zoom</button>
+            <button onclick="adjustPhoto(0, -0.10, 0)">⬆️ Subir</button>
+            <button onclick="adjustPhoto(0, 0.10, 0)">⬇️ Descer</button>
+            <button onclick="resetPhoto()">🔄 Centralizar</button>
+            <button onclick="adjustPhoto(-0.10, 0, 0)">⬅️ Esquerda</button>
+            <button onclick="adjustPhoto(0.10, 0, 0)">➡️ Direita</button>
+            <button onclick="adjustPhoto(0, 0, 0.2)">➕ Zoom</button>
+            <button onclick="adjustPhoto(0, 0, -0.2)">➖ Zoom</button>
           </div>
         </div>
       </div>
 
-      <!-- Passo 3: Enviar -->
       <button id="btn-send-photo" class="btn btn-success" disabled onclick="sendPhotoToTV()">
         🚀 Enviar Foto para o Telão
       </button>
@@ -307,7 +293,6 @@
         <button class="btn btn-secondary" style="width:auto; padding:8px 14px;" onclick="closeAdmin()">✕ Fechar</button>
       </div>
 
-      <!-- Configurações do Slide -->
       <div class="admin-grid">
         <div class="control-group">
           <label>Tempo de cada slide (segundos)</label>
@@ -335,7 +320,6 @@
         </div>
       </div>
 
-      <!-- Ações Especiais -->
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
         <button class="btn btn-primary" style="flex:1;" onclick="exportSlideshowVideo()">
           🎬 Gerar Vídeo do Slide (MP4 / WebM)
@@ -346,33 +330,49 @@
       </div>
       <div id="export-status"></div>
 
-      <!-- Galeria Gerenciável + Envio WhatsApp -->
       <h4 style="margin-top:18px; font-size:0.95rem;">Fotos na Fila (<span id="photo-count">0</span>)</h4>
       <div class="admin-photos-grid" id="admin-photos-list"></div>
     </div>
   </div>
 
   <script>
+    const PEER_CONFIG = {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" },
+          { urls: "stun:stun.relay.metered.ca:80" },
+          {
+            urls: "turn:global.relay.metered.ca:80",
+            username: "e8dd65b92f6dde431c1330b7",
+            credential: "uWdWNmkhvyqTEAcO"
+          },
+          {
+            urls: "turn:global.relay.metered.ca:443?transport=tcp",
+            username: "e8dd65b92f6dde431c1330b7",
+            credential: "uWdWNmkhvyqTEAcO"
+          }
+        ]
+      }
+    };
+
     /* =====================================================================
-       CONFIGURAÇÃO DAS MOLDURAS (Coordenadas exatas da área branca)
+       CONFIGURAÇÃO DAS MOLDURAS (Área interna onde a foto aparece)
        ===================================================================== */
     const FRAMES_CONFIG = [
       {
         name: "Moldura Horizontal",
         src: "moldura1.jpg",
-        // Área interna branca proporcional (x, y, largura, altura de 0 a 1)
-        hole: { x: 0.265, y: 0.295, w: 0.655, h: 0.495 }
+        hole: { x: 0.258, y: 0.285, w: 0.668, h: 0.515, r: 28 }
       },
       {
         name: "Moldura Vertical",
         src: "moldura2.jpg",
-        hole: { x: 0.135, y: 0.205, w: 0.730, h: 0.575 }
+        hole: { x: 0.125, y: 0.195, w: 0.750, h: 0.590, r: 28 }
       }
     ];
 
-    /* =====================================================================
-       BANCO DE DADOS LOCAL (IndexedDB) PARA NÃO PERDER FOTOS SE RECARREGAR
-       ===================================================================== */
     let db;
     const DB_NAME = "FestaArthurDB";
     const STORE_NAME = "photos";
@@ -422,9 +422,6 @@
       });
     }
 
-    /* =====================================================================
-       ESTADO GLOBAL & ROTEAMENTO (TELÃO vs CONVIDADO VIA QR CODE)
-       ===================================================================== */
     const urlParams = new URLSearchParams(window.location.search);
     const hostPeerIdFromUrl = urlParams.get("sala");
     const isGuestMode = Boolean(hostPeerIdFromUrl);
@@ -453,22 +450,18 @@
       }
     });
 
-    /* =====================================================================
-       MODO TELÃO (RECEBE FOTOS EM TEMPO REAL VIA PEERJS + GERA QR CODE)
-       ===================================================================== */
     function initTVMode() {
-      // Mantém um ID fixo por navegador para o QR Code não mudar se atualizar a página
       let savedRoomId = localStorage.getItem("festa_room_id");
       if (!savedRoomId) {
         savedRoomId = "arthur-" + Math.random().toString(36).substring(2, 8);
         localStorage.setItem("festa_room_id", savedRoomId);
       }
 
-      const peer = new Peer(savedRoomId);
+      const peer = new Peer(savedRoomId, PEER_CONFIG);
       const dot = document.getElementById("connection-dot");
 
       peer.on("open", (id) => {
-        dot.style.background = "#22c55e"; // Verde = Online pronto para receber fotos
+        dot.style.background = "#22c55e";
         const baseUrl = window.location.origin + window.location.pathname;
         const guestUrl = `${baseUrl}?sala=${encodeURIComponent(id)}`;
 
@@ -494,10 +487,8 @@
             photos.push(newPhoto);
             await dbSavePhoto(newPhoto);
 
-            // Confirma recebimento para o celular do convidado
             conn.send({ type: "ACK" });
 
-            // Mostra aviso e exibe a foto nova imediatamente
             showNewPhotoToast();
             if (settings.order === "newest") {
               currentSlideIndex = 0;
@@ -508,6 +499,11 @@
             refreshAdminGallery();
           }
         });
+      });
+
+      peer.on("disconnected", () => {
+        dot.style.background = "#eab308";
+        peer.reconnect();
       });
 
       peer.on("error", () => {
@@ -521,9 +517,6 @@
       setTimeout(() => toast.classList.remove("show"), 3500);
     }
 
-    /* =====================================================================
-       MOTOR DO SLIDESHOW
-       ===================================================================== */
     function getOrderedPhotos() {
       const list = [...photos];
       if (settings.order === "newest") {
@@ -564,7 +557,6 @@
       const photo = ordered[currentSlideIndex];
       const anim = settings.transition;
 
-      // Remove slides anteriores com animação
       const oldImgs = stage.querySelectorAll(".slide-img");
       oldImgs.forEach(img => {
         img.className = `slide-img anim-${anim}-exit`;
@@ -586,48 +578,121 @@
     }
 
     /* =====================================================================
-       MODO CONVIDADO (CELULAR: MOLDURA + CÂMERA/GALERIA + COMPOSIÇÃO CANVAS)
+       MODO CONVIDADO: RECORTE REAL DO MIOLO BRANCO DA MOLDURA + AJUSTE LIVRE
        ===================================================================== */
     let guestPeer = null;
     let hostConn = null;
     let selectedFrameIndex = 0;
-    let loadedFrameImgs = [];
+    let processedFrames = []; // Canvas com o centro branco já recortado para transparência real
     let userRawImage = null;
-    let photoOffset = { x: 0, y: 0, scale: 1 };
+
+    // offsetX e offsetY são normalizados (-1 a +1) relativos à folga disponível do zoom
+    let photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
+    let isDragging = false;
+    let lastPointer = { x: 0, y: 0 };
+
+    function createCutoutFrame(rawImg, frameIdx) {
+      const isHorizontal = frameIdx === 0;
+      const W = isHorizontal ? 1280 : 853;
+      const H = isHorizontal ? 853 : 1280;
+
+      const offCanvas = document.createElement("canvas");
+      offCanvas.width = W;
+      offCanvas.height = H;
+      const ctx = offCanvas.getContext("2d");
+      ctx.drawImage(rawImg, 0, 0, W, H);
+
+      // Remove apenas o miolo branco interno da moldura para a foto aparecer nítida por baixo
+      const hole = FRAMES_CONFIG[frameIdx].hole;
+      const hx = Math.round(hole.x * W);
+      const hy = Math.round(hole.y * H);
+      const hw = Math.round(hole.w * W);
+      const hh = Math.round(hole.h * H);
+
+      const imgData = ctx.getImageData(hx, hy, hw, hh);
+      const data = imgData.data;
+
+      // Flood-fill a partir do centro do retângulo branco para apagar apenas o miolo branco
+      const visited = new Uint8Array(hw * hh);
+      const queue = [];
+
+      const centerX = Math.floor(hw / 2);
+      const centerY = Math.floor(hh / 2);
+      const startIdx = centerY * hw + centerX;
+      queue.push(startIdx);
+      visited[startIdx] = 1;
+
+      const isNearWhite = (pxIdx) => {
+        const i = pxIdx * 4;
+        return data[i] > 235 && data[i + 1] > 235 && data[i + 2] > 235;
+      };
+
+      let head = 0;
+      while (head < queue.length) {
+        const curr = queue[head++];
+        if (!isNearWhite(curr)) continue;
+
+        const p4 = curr * 4;
+        data[p4 + 3] = 0; // Transparente
+
+        const x = curr % hw;
+        const y = (curr - x) / hw;
+
+        if (x > 0 && !visited[curr - 1]) { visited[curr - 1] = 1; queue.push(curr - 1); }
+        if (x < hw - 1 && !visited[curr + 1]) { visited[curr + 1] = 1; queue.push(curr + 1); }
+        if (y > 0 && !visited[curr - hw]) { visited[curr - hw] = 1; queue.push(curr - hw); }
+        if (y < hh - 1 && !visited[curr + hw]) { visited[curr + hw] = 1; queue.push(curr + hw); }
+      }
+
+      ctx.putImageData(imgData, hx, hy);
+      return offCanvas;
+    }
+
+    function connectToHost(hostId) {
+      if (!guestPeer || guestPeer.destroyed) return;
+      hostConn = guestPeer.connect(hostId, { reliable: true });
+
+      hostConn.on("open", () => {
+        document.getElementById("guest-conn-status").innerHTML = "🟢 Conectado ao telão! Pronto para enviar.";
+        document.getElementById("guest-conn-status").style.color = "#4ade80";
+      });
+
+      hostConn.on("data", (msg) => {
+        if (msg && msg.type === "ACK") {
+          const btn = document.getElementById("btn-send-photo");
+          btn.disabled = false;
+          btn.innerText = "🚀 Enviar Outra Foto";
+          document.getElementById("guest-feedback").innerText = "✅ Foto enviada! Olhe para o telão!";
+          document.getElementById("guest-feedback").style.color = "#4ade80";
+        }
+      });
+
+      hostConn.on("close", () => {
+        document.getElementById("guest-conn-status").innerHTML = "🟡 Reconectando ao telão...";
+        document.getElementById("guest-conn-status").style.color = "#facc15";
+        setTimeout(() => connectToHost(hostId), 2000);
+      });
+    }
 
     function initGuestMode(hostId) {
-      // Pré-carrega as molduras
       FRAMES_CONFIG.forEach((f, idx) => {
         const img = new Image();
         img.crossOrigin = "anonymous";
         img.src = f.src;
         img.onload = () => {
-          loadedFrameImgs[idx] = img;
+          processedFrames[idx] = createCutoutFrame(img, idx);
           if (userRawImage) composeGuestImage();
         };
       });
 
-      // Conecta ao telão
-      guestPeer = new Peer();
-      guestPeer.on("open", () => {
-        hostConn = guestPeer.connect(hostId, { reliable: true });
-        hostConn.on("open", () => {
-          document.getElementById("guest-conn-status").innerHTML = "🟢 Conectado ao telão! Pronto para enviar.";
-          document.getElementById("guest-conn-status").style.color = "#4ade80";
-        });
-        hostConn.on("data", (msg) => {
-          if (msg && msg.type === "ACK") {
-            const btn = document.getElementById("btn-send-photo");
-            btn.disabled = false;
-            btn.innerText = "🚀 Enviar Outra Foto";
-            document.getElementById("guest-feedback").innerText = "✅ Foto enviada! Olhe para o telão!";
-            document.getElementById("guest-feedback").style.color = "#4ade80";
-          }
-        });
-      });
+      setupCanvasDrag();
 
+      guestPeer = new Peer(PEER_CONFIG);
+      guestPeer.on("open", () => connectToHost(hostId));
+      guestPeer.on("disconnected", () => guestPeer.reconnect());
       guestPeer.on("error", () => {
-        document.getElementById("guest-conn-status").innerText = "🔴 Erro de conexão. Escaneie o QR Code novamente.";
+        document.getElementById("guest-conn-status").innerText = "🔴 Erro de rede. Verifique sua internet ou escaneie novamente.";
+        document.getElementById("guest-conn-status").style.color = "#f87171";
       });
     }
 
@@ -636,7 +701,7 @@
       document.querySelectorAll(".frame-option").forEach((el, i) => {
         el.classList.toggle("selected", i === idx);
       });
-      photoOffset = { x: 0, y: 0, scale: 1 };
+      photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
       if (userRawImage) composeGuestImage();
     }
 
@@ -649,7 +714,7 @@
         const img = new Image();
         img.onload = () => {
           userRawImage = img;
-          photoOffset = { x: 0, y: 0, scale: 1 };
+          photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
           document.getElementById("guest-preview-wrap").style.display = "block";
           document.getElementById("btn-send-photo").disabled = false;
           document.getElementById("guest-feedback").innerText = "";
@@ -660,78 +725,130 @@
       reader.readAsDataURL(file);
     }
 
-    function adjustPhoto(dx, dy, dScale) {
-      photoOffset.x += dx;
-      photoOffset.y += dy;
-      photoOffset.scale = Math.max(0.4, Math.min(3, photoOffset.scale + dScale));
+    function resetPhoto() {
+      photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
       composeGuestImage();
+    }
+
+    function adjustPhoto(dnx, dny, dzoom) {
+      photoTransform.zoom = Math.max(1.0, Math.min(3.5, +(photoTransform.zoom + dzoom).toFixed(2)));
+      photoTransform.nx = Math.max(-1, Math.min(1, +(photoTransform.nx + dnx).toFixed(2)));
+      photoTransform.ny = Math.max(-1, Math.min(1, +(photoTransform.ny + dny).toFixed(2)));
+      composeGuestImage();
+    }
+
+    function setupCanvasDrag() {
+      const canvas = document.getElementById("guest-canvas");
+
+      const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: ((clientX - rect.left) / rect.width) * canvas.width,
+          y: ((clientY - rect.top) / rect.height) * canvas.height
+        };
+      };
+
+      const startDrag = (e) => {
+        if (!userRawImage) return;
+        isDragging = true;
+        lastPointer = getPos(e);
+      };
+
+      const moveDrag = (e) => {
+        if (!isDragging || !userRawImage) return;
+        e.preventDefault();
+        const pos = getPos(e);
+        const dx = pos.x - lastPointer.x;
+        const dy = pos.y - lastPointer.y;
+        lastPointer = pos;
+
+        const frameCfg = FRAMES_CONFIG[selectedFrameIndex];
+        const hw = frameCfg.hole.w * canvas.width;
+        const hh = frameCfg.hole.h * canvas.height;
+
+        photoTransform.nx = Math.max(-1, Math.min(1, photoTransform.nx + (dx / Math.max(1, hw * 0.5))));
+        photoTransform.ny = Math.max(-1, Math.min(1, photoTransform.ny + (dy / Math.max(1, hh * 0.5))));
+        composeGuestImage();
+      };
+
+      const endDrag = () => { isDragging = false; };
+
+      canvas.addEventListener("mousedown", startDrag);
+      canvas.addEventListener("mousemove", moveDrag);
+      window.addEventListener("mouseup", endDrag);
+
+      canvas.addEventListener("touchstart", startDrag, { passive: false });
+      canvas.addEventListener("touchmove", moveDrag, { passive: false });
+      window.addEventListener("touchend", endDrag);
     }
 
     function composeGuestImage() {
       const canvas = document.getElementById("guest-canvas");
       const ctx = canvas.getContext("2d");
       const frameCfg = FRAMES_CONFIG[selectedFrameIndex];
-      const frameImg = loadedFrameImgs[selectedFrameIndex];
+      const frameCanvas = processedFrames[selectedFrameIndex];
 
-      // Define resolução final otimizada (alta qualidade sem travar o Wi-Fi)
       const isHorizontal = selectedFrameIndex === 0;
       const W = isHorizontal ? 1280 : 853;
       const H = isHorizontal ? 853 : 1280;
       canvas.width = W;
       canvas.height = H;
 
+      ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, W, H);
 
-      // 1. Desenha a moldura primeiro
-      if (frameImg) {
-        ctx.drawImage(frameImg, 0, 0, W, H);
-      }
+      const hx = frameCfg.hole.x * W;
+      const hy = frameCfg.hole.y * H;
+      const hw = frameCfg.hole.w * W;
+      const hh = frameCfg.hole.h * H;
+      const hr = frameCfg.hole.r || 24;
 
-      // 2. Desenha a foto do convidado recortada dentro do quadro
       if (userRawImage) {
-        const hx = frameCfg.hole.x * W;
-        const hy = frameCfg.hole.y * H;
-        const hw = frameCfg.hole.w * W;
-        const hh = frameCfg.hole.h * H;
-
         ctx.save();
         ctx.beginPath();
-        ctx.roundRect(hx, hy, hw, hh, 24);
+        ctx.roundRect(hx, hy, hw, hh, hr);
         ctx.clip();
 
-        // Calcula proporção cover
+        // Base "cover" para preencher 100% da área da moldura sem deixar borda branca
         const imgRatio = userRawImage.width / userRawImage.height;
         const holeRatio = hw / hh;
-        let drawW, drawH;
+        let baseW, baseH;
 
         if (imgRatio > holeRatio) {
-          drawH = hh * photoOffset.scale;
-          drawW = drawH * imgRatio;
+          baseH = hh;
+          baseW = baseH * imgRatio;
         } else {
-          drawW = hw * photoOffset.scale;
-          drawH = drawW / imgRatio;
+          baseW = hw;
+          baseH = baseW / imgRatio;
         }
 
-        const drawX = hx + (hw - drawW) / 2 + photoOffset.x;
-        const drawY = hy + (hh - drawH) / 2 + photoOffset.y;
+        const drawW = baseW * photoTransform.zoom;
+        const drawH = baseH * photoTransform.zoom;
+
+        // Limita o deslocamento para que a foto nunca saia de dentro do quadro
+        const maxOffsetX = Math.max(hw * 0.35, (drawW - hw) / 2);
+        const maxOffsetY = Math.max(hh * 0.35, (drawH - hh) / 2);
+
+        const drawX = hx + (hw - drawW) / 2 + photoTransform.nx * maxOffsetX;
+        const drawY = hy + (hh - drawH) / 2 + photoTransform.ny * maxOffsetY;
 
         ctx.drawImage(userRawImage, drawX, drawY, drawW, drawH);
         ctx.restore();
+      }
 
-        // 3. Reaplica a moldura com modo 'multiply' apenas nas bordas para integrar o contorno preto/vermelho perfeitamente
-        if (frameImg) {
-          ctx.save();
-          ctx.globalCompositeOperation = "multiply";
-          ctx.drawImage(frameImg, 0, 0, W, H);
-          ctx.restore();
-        }
+      // Desenha a moldura com o miolo branco já recortado por cima da foto
+      if (frameCanvas) {
+        ctx.drawImage(frameCanvas, 0, 0, W, H);
       }
     }
 
     function sendPhotoToTV() {
       if (!hostConn || !hostConn.open) {
-        alert("Ainda conectando ao telão. Aguarde 2 segundos e tente novamente.");
+        connectToHost(hostPeerIdFromUrl);
+        alert("Restabelecendo conexão com o telão... Aguarde 2 segundos e toque em Enviar novamente.");
         return;
       }
       const canvas = document.getElementById("guest-canvas");
@@ -748,7 +865,7 @@
     }
 
     /* =====================================================================
-       PAINEL DO ADMINISTRADOR (SENHA, CONTROLES, WHATSAPP E VÍDEO MP4)
+       PAINEL DO ADMINISTRADOR
        ===================================================================== */
     function openAdminAuth() {
       const typed = prompt("Digite a senha do administrador:");
@@ -818,13 +935,11 @@
       renderCurrentSlide(true);
     }
 
-    /* Compartilhar foto individual no WhatsApp */
     async function shareWhatsApp(id) {
       const photo = photos.find(p => p.id === id);
       if (!photo) return;
 
       try {
-        // Converte DataURL para File para usar compartilhamento nativo (celular/Windows)
         const res = await fetch(photo.dataUrl);
         const blob = await res.blob();
         const file = new File([blob], "lembranca-aniversario-arthur.jpg", { type: "image/jpeg" });
@@ -836,7 +951,6 @@
             text: "Olha sua foto no telão do Aniversário do Arthur! 🎉⚽"
           });
         } else {
-          // Fallback para Desktop: baixa a imagem e abre o WhatsApp Web
           const a = document.createElement("a");
           a.href = photo.dataUrl;
           a.download = "lembranca-arthur.jpg";
@@ -849,9 +963,6 @@
       }
     }
 
-    /* =====================================================================
-       GERADOR DE VÍDEO DO SLIDESHOW NO FINAL DA FESTA (CANVAS + MEDIARECORDER)
-       ===================================================================== */
     async function exportSlideshowVideo() {
       const ordered = getOrderedPhotos();
       if (ordered.length === 0) {
@@ -868,14 +979,12 @@
       canvas.height = 720;
       const ctx = canvas.getContext("2d");
 
-      // Pré-carrega todas as imagens
       const loadedImgs = await Promise.all(ordered.map(p => new Promise(res => {
         const im = new Image();
         im.onload = () => res(im);
         im.src = p.dataUrl;
       })));
 
-      // Tenta MP4 nativo (Safari/Chrome recente) ou WebM de alta compatibilidade
       const mimeTypes = [
         "video/mp4;codecs=avc1",
         "video/mp4",
@@ -911,11 +1020,9 @@
         statusBox.innerText = `🎬 Renderizando foto ${i + 1} de ${loadedImgs.length}...`;
 
         for (let f = 0; f < framesPerPhoto; f++) {
-          // Fundo escuro elegante
           ctx.fillStyle = "#09090b";
           ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-          // Efeito suave de zoom (Ken Burns)
           const progress = f / framesPerPhoto;
           const zoom = 1 + progress * 0.06;
 
@@ -927,7 +1034,6 @@
 
           ctx.drawImage(img, x, y, w, h);
 
-          // Aguarda próximo frame (33ms)
           await new Promise(r => setTimeout(r, 1000 / fps));
         }
       }
