@@ -1,0 +1,27 @@
+{
+  "rules": {
+    "salas": {
+      "sala-unica": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "golagol": {
+      ".read": true,
+      ".write": true
+    },
+    "niver-arthur": {
+      "fotos": {
+        ".read": true,
+        "$fotoId": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['nome', 'moldura', 'imagem', 'criadoEm']) && newData.child('nome').isString() && newData.child('nome').val().length <= 50 && newData.child('imagem').isString() && newData.child('imagem').val().length <= 500000"
+        }
+      },
+      "config": {
+        ".read": true,
+        ".write": true
+      }
+    }
+  }
+}
