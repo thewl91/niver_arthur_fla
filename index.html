@@ -100,10 +100,10 @@
     }
     #qr-widget:hover { transform: scale(1.04); }
     #tv-room-badge {
-      font-size: 0.75rem; font-weight: 900;
+      font-size: 0.78rem; font-weight: 900;
       background: #09090b; color: #fff;
-      padding: 4px 10px; border-radius: 999px;
-      margin-bottom: 6px; letter-spacing: 0.6px;
+      padding: 5px 12px; border-radius: 999px;
+      margin-bottom: 6px; letter-spacing: 0.7px;
       text-transform: uppercase;
     }
     #qrcode-box { padding: 4px; background: #fff; border-radius: 8px; }
@@ -157,6 +157,12 @@
     .step-title {
       font-size: 0.85rem; font-weight: 800; text-transform: uppercase;
       color: #f43f5e; margin-bottom: 12px; display: block;
+    }
+
+    .screen-select {
+      width: 100%; padding: 12px; border-radius: 12px;
+      background: #09090b; border: 2px solid #3f3f46;
+      color: #fff; font-weight: 800; font-size: 0.95rem;
     }
 
     .frames-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -260,7 +266,7 @@
     </div>
 
     <div id="qr-widget">
-      <div id="tv-room-badge">TELA: CARREGANDO...</div>
+      <div id="tv-room-badge">TELA: TELA-01</div>
       <div id="qrcode-box"></div>
       <span><i id="connection-dot"></i>Escaneie para<br>mandar sua foto!</span>
     </div>
@@ -271,7 +277,15 @@
     <div class="guest-container">
       <div class="guest-header">
         <h2>🎂 Aniversário do Arthur</h2>
-        <p id="guest-conn-status">Conectando ao telão da festa...</p>
+        <p id="guest-conn-status">Conectando à tela TELA-01...</p>
+      </div>
+
+      <div class="card" style="padding:14px 16px;">
+        <label for="guest-screen-select" class="step-title" style="margin-bottom:8px;">Tela de Destino</label>
+        <select id="guest-screen-select" class="screen-select" onchange="changeTargetScreen(this.value)">
+          <option value="TELA-01">TELA-01</option>
+          <option value="TELA-02">TELA-02</option>
+        </select>
       </div>
 
       <div class="card">
@@ -291,10 +305,10 @@
       <div class="card">
         <span class="step-title">2. Sua Foto</span>
         <div class="photo-actions">
-          <button class="btn btn-primary" onclick="document.getElementById('input-camera').click()">
+          <button type="button" class="btn btn-primary" onclick="document.getElementById('input-camera').click()">
             📷 Tirar Foto
           </button>
-          <button class="btn btn-secondary" onclick="document.getElementById('input-gallery').click()">
+          <button type="button" class="btn btn-secondary" onclick="document.getElementById('input-gallery').click()">
             🖼️ Galeria
           </button>
         </div>
@@ -333,6 +347,13 @@
       </div>
 
       <div class="admin-grid">
+        <div class="control-group">
+          <label>Identificação desta Tela</label>
+          <select id="cfg-screen-code" onchange="changeTVScreenCode(this.value)">
+            <option value="TELA-01">TELA-01</option>
+            <option value="TELA-02">TELA-02</option>
+          </select>
+        </div>
         <div class="control-group">
           <label>Tempo de cada slide (segundos)</label>
           <input type="number" id="cfg-duration" min="2" max="30" value="5" onchange="saveSettings()">
@@ -420,14 +441,30 @@
       {
         name: "Moldura 1",
         src: "moldura1.jpg",
-        hole: { x: 0.285, y: 0.292, w: 0.665, h: 0.530, r: 28 }
+        hole: { x: 0.295, y: 0.300, w: 0.625, h: 0.495, r: 20 }
       },
       {
         name: "Moldura 2",
         src: "moldura2.jpg",
-        hole: { x: 0.115, y: 0.180, w: 0.770, h: 0.630, r: 28 }
+        hole: { x: 0.155, y: 0.215, w: 0.690, h: 0.560, r: 20 }
       }
     ];
+
+    /* =====================================================================
+       CONFIGURAÇÃO DE TELAS FIXAS (QR CODE ÚNICO PARA IMPRESSÃO)
+       ===================================================================== */
+    const AVAILABLE_SCREENS = ["TELA-01", "TELA-02"];
+    const urlParams = new URLSearchParams(window.location.search);
+
+    const urlScreenParam = (urlParams.get("tela") || "").toUpperCase();
+    const savedTVScreen = (localStorage.getItem("festa_tv_screen_code") || "TELA-01").toUpperCase();
+    let activeTVScreenCode = AVAILABLE_SCREENS.includes(urlScreenParam)
+      ? urlScreenParam
+      : (AVAILABLE_SCREENS.includes(savedTVScreen) ? savedTVScreen : "TELA-01");
+
+    const initialGuestScreen = AVAILABLE_SCREENS.includes(urlScreenParam) ? urlScreenParam : AVAILABLE_SCREENS[0];
+    let targetRoomId = (urlParams.get("sala") || initialGuestScreen).toLowerCase();
+    const isGuestMode = urlParams.has("sala") || urlParams.get("modo") === "convidado";
 
     let db;
     const DB_NAME = "FestaArthurDB";
@@ -478,16 +515,7 @@
       });
     }
 
-    const FIXED_ROOM_CODE = localStorage.getItem("festa_room_code") || (() => {
-      const code = "TELA-" + Math.random().toString(36).substring(2, 6).toUpperCase();
-      localStorage.setItem("festa_room_code", code);
-      return code;
-    })();
-
-    const urlParams = new URLSearchParams(window.location.search);
-    const targetRoomId = (urlParams.get("sala") || FIXED_ROOM_CODE).toLowerCase();
-    const isGuestMode = urlParams.has("sala") || urlParams.get("modo") === "convidado";
-
+    let tvPeer = null;
     let photos = [];
     let currentSlideIndex = 0;
     let slideTimer = null;
@@ -509,36 +537,57 @@
         await initDB();
         photos = await dbGetAllPhotos();
         applySettingsToUI();
+        renderFixedQRCode();
         initTVMode();
         startSlideshow();
       }
     });
 
+    function renderFixedQRCode() {
+      const baseUrl = window.location.origin + window.location.pathname;
+      const fixedGuestUrl = `${baseUrl}?modo=convidado`;
+
+      document.getElementById("qrcode-box").innerHTML = "";
+      new QRCode(document.getElementById("qrcode-box"), {
+        text: fixedGuestUrl,
+        width: 135,
+        height: 135,
+        colorDark: "#09090b",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    }
+
+    function changeTVScreenCode(newCode) {
+      const normalized = String(newCode || "TELA-01").toUpperCase();
+      if (!AVAILABLE_SCREENS.includes(normalized)) return;
+      activeTVScreenCode = normalized;
+      localStorage.setItem("festa_tv_screen_code", normalized);
+      initTVMode();
+    }
+
     function initTVMode() {
-      const peerId = FIXED_ROOM_CODE.toLowerCase();
       const badge = document.getElementById("tv-room-badge");
-      if (badge) badge.innerText = `TELA: ${FIXED_ROOM_CODE}`;
+      if (badge) badge.innerText = `TELA: ${activeTVScreenCode}`;
 
-      const peer = new Peer(peerId, PEER_CONFIG);
+      const screenSelect = document.getElementById("cfg-screen-code");
+      if (screenSelect) screenSelect.value = activeTVScreenCode;
+
+      if (tvPeer) {
+        try { tvPeer.destroy(); } catch (_) {}
+        tvPeer = null;
+      }
+
+      const peerId = activeTVScreenCode.toLowerCase();
+      tvPeer = new Peer(peerId, PEER_CONFIG);
       const dot = document.getElementById("connection-dot");
+      dot.style.background = "#eab308";
 
-      peer.on("open", () => {
+      tvPeer.on("open", () => {
         dot.style.background = "#22c55e";
-        const baseUrl = window.location.origin + window.location.pathname;
-        const fixedGuestUrl = `${baseUrl}?modo=convidado`;
-
-        document.getElementById("qrcode-box").innerHTML = "";
-        new QRCode(document.getElementById("qrcode-box"), {
-          text: fixedGuestUrl,
-          width: 135,
-          height: 135,
-          colorDark: "#09090b",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.M
-        });
       });
 
-      peer.on("connection", (conn) => {
+      tvPeer.on("connection", (conn) => {
         conn.on("data", async (payload) => {
           if (payload && payload.type === "NEW_PHOTO" && payload.dataUrl) {
             const newPhoto = {
@@ -563,13 +612,14 @@
         });
       });
 
-      peer.on("disconnected", () => {
+      tvPeer.on("disconnected", () => {
         dot.style.background = "#eab308";
-        peer.reconnect();
+        tvPeer.reconnect();
       });
 
-      peer.on("error", () => {
+      tvPeer.on("error", (err) => {
         dot.style.background = "#ef4444";
+        console.warn("Peer TV:", err);
       });
     }
 
@@ -718,6 +768,20 @@
       return offCanvas;
     }
 
+    function changeTargetScreen(newScreenCode) {
+      targetRoomId = String(newScreenCode || AVAILABLE_SCREENS[0]).toLowerCase();
+      if (hostConn) {
+        try { hostConn.close(); } catch (_) {}
+        hostConn = null;
+      }
+      const statusEl = document.getElementById("guest-conn-status");
+      if (statusEl) {
+        statusEl.innerHTML = `Conectando à tela <strong>${targetRoomId.toUpperCase()}</strong>...`;
+        statusEl.style.color = "#facc15";
+      }
+      connectToHost(targetRoomId);
+    }
+
     function connectToHost(hostId) {
       if (!guestPeer || guestPeer.destroyed) return;
       hostConn = guestPeer.connect(hostId, { reliable: true });
@@ -738,13 +802,24 @@
       });
 
       hostConn.on("close", () => {
+        if (targetRoomId !== hostId) return;
         document.getElementById("guest-conn-status").innerHTML = `🟡 Reconectando à tela <strong>${hostId.toUpperCase()}</strong>...`;
         document.getElementById("guest-conn-status").style.color = "#facc15";
-        setTimeout(() => connectToHost(hostId), 2000);
+        setTimeout(() => {
+          if (targetRoomId === hostId) connectToHost(hostId);
+        }, 2000);
       });
     }
 
     function initGuestMode(hostId) {
+      const selectEl = document.getElementById("guest-screen-select");
+      if (selectEl) {
+        const upperHost = hostId.toUpperCase();
+        if ([...selectEl.options].some(opt => opt.value === upperHost)) {
+          selectEl.value = upperHost;
+        }
+      }
+
       document.getElementById("guest-conn-status").innerHTML = `Conectando à tela <strong>${hostId.toUpperCase()}</strong>...`;
 
       FRAMES_CONFIG.forEach((f, idx) => {
@@ -761,7 +836,7 @@
       setupCanvasDrag();
 
       guestPeer = new Peer(PEER_CONFIG);
-      guestPeer.on("open", () => connectToHost(hostId));
+      guestPeer.on("open", () => connectToHost(targetRoomId));
       guestPeer.on("disconnected", () => guestPeer.reconnect());
       guestPeer.on("error", () => {
         document.getElementById("guest-conn-status").innerText = "🔴 Erro de rede. Verifique sua internet ou tente novamente.";
@@ -979,7 +1054,7 @@
     function sendPhotoToTV() {
       if (!hostConn || !hostConn.open) {
         connectToHost(targetRoomId);
-        alert("Restabelecendo conexão com o telão... Aguarde 2 segundos e toque em Enviar novamente.");
+        alert(`Restabelecendo conexão com ${targetRoomId.toUpperCase()}... Aguarde 2 segundos e toque em Enviar novamente.`);
         return;
       }
       const canvas = document.getElementById("guest-canvas");
@@ -1014,6 +1089,7 @@
     }
 
     function applySettingsToUI() {
+      document.getElementById("cfg-screen-code").value = activeTVScreenCode;
       document.getElementById("cfg-duration").value = settings.duration;
       document.getElementById("cfg-transition").value = settings.transition;
       document.getElementById("cfg-order").value = settings.order;
