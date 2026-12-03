@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Aniversário do Arthur - Telão Interativo</title>
 
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
@@ -18,37 +18,12 @@
       --text-light: #fafafa;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: 'Montserrat', sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    html, body {
-      background: var(--bg-dark);
-      color: var(--text-light);
-      min-height: 100dvh;
-      width: 100vw;
-      touch-action: manipulation;
-    }
-
-    body.tv-mode {
-      height: 100dvh;
-      overflow: hidden;
-    }
-
-    body.guest-mode {
-      height: auto;
-      min-height: 100dvh;
-      overflow-x: hidden;
-      overflow-y: auto;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Montserrat', sans-serif; }
+    body { background: var(--bg-dark); color: var(--text-light); overflow: hidden; height: 100vh; width: 100vw; }
 
     /* ================= TELA DO TELÃO (SLIDESHOW) ================= */
     #screen-tv {
-      position: relative; width: 100%; height: 100dvh;
+      position: relative; width: 100%; height: 100%;
       display: flex; align-items: center; justify-content: center;
       background: radial-gradient(circle at center, #27090d 0%, #09090b 100%);
     }
@@ -99,13 +74,6 @@
       transition: transform 0.3s;
     }
     #qr-widget:hover { transform: scale(1.04); }
-    #tv-room-badge {
-      font-size: 0.78rem; font-weight: 900;
-      background: #09090b; color: #fff;
-      padding: 5px 12px; border-radius: 999px;
-      margin-bottom: 6px; letter-spacing: 0.7px;
-      text-transform: uppercase;
-    }
     #qrcode-box { padding: 4px; background: #fff; border-radius: 8px; }
     #qr-widget span {
       margin-top: 8px; font-weight: 900; font-size: 0.78rem;
@@ -138,12 +106,8 @@
 
     /* ================= TELA DO CONVIDADO (CELULAR) ================= */
     #screen-guest {
-      display: none;
-      width: 100%;
-      min-height: 100dvh;
-      background: #09090b;
-      padding: 20px 16px calc(110px + env(safe-area-inset-bottom));
-      touch-action: pan-y;
+      display: none; width: 100%; height: 100%; overflow-y: auto;
+      background: #09090b; padding: 20px 16px 60px;
     }
     .guest-container { max-width: 480px; margin: 0 auto; }
     .guest-header { text-align: center; margin-bottom: 20px; }
@@ -157,12 +121,6 @@
     .step-title {
       font-size: 0.85rem; font-weight: 800; text-transform: uppercase;
       color: #f43f5e; margin-bottom: 12px; display: block;
-    }
-
-    .screen-select {
-      width: 100%; padding: 12px; border-radius: 12px;
-      background: #09090b; border: 2px solid #3f3f46;
-      color: #fff; font-weight: 800; font-size: 0.95rem;
     }
 
     .frames-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -184,7 +142,7 @@
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:active { transform: scale(0.97); }
     .btn-secondary { background: #27272a; color: #fff; }
-    .btn-success { background: #16a34a; color: #fff; font-size: 1rem; padding: 16px; margin-top: 4px; }
+    .btn-success { background: #16a34a; color: #fff; font-size: 1rem; padding: 16px; }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     #guest-preview-wrap {
@@ -192,8 +150,8 @@
       touch-action: none;
     }
     #guest-canvas {
-      max-width: 100%; max-height: 400px; width: auto; height: auto;
-      border-radius: 12px; border: 2px solid #3f3f46; background: #fff;
+      max-width: 100%; max-height: 420px; width: auto; height: auto;
+      border-radius: 12px; border: 2px solid #3f3f46; background: #111;
       touch-action: none;
     }
     .adjust-controls {
@@ -266,7 +224,6 @@
     </div>
 
     <div id="qr-widget">
-      <div id="tv-room-badge">TELA: TELA-01</div>
       <div id="qrcode-box"></div>
       <span><i id="connection-dot"></i>Escaneie para<br>mandar sua foto!</span>
     </div>
@@ -277,15 +234,7 @@
     <div class="guest-container">
       <div class="guest-header">
         <h2>🎂 Aniversário do Arthur</h2>
-        <p id="guest-conn-status">Conectando à tela TELA-01...</p>
-      </div>
-
-      <div class="card" style="padding:14px 16px;">
-        <label for="guest-screen-select" class="step-title" style="margin-bottom:8px;">Tela de Destino</label>
-        <select id="guest-screen-select" class="screen-select" onchange="changeTargetScreen(this.value)">
-          <option value="TELA-01">TELA-01</option>
-          <option value="TELA-02">TELA-02</option>
-        </select>
+        <p id="guest-conn-status">Conectando ao telão da festa...</p>
       </div>
 
       <div class="card">
@@ -305,10 +254,10 @@
       <div class="card">
         <span class="step-title">2. Sua Foto</span>
         <div class="photo-actions">
-          <button type="button" class="btn btn-primary" onclick="document.getElementById('input-camera').click()">
+          <button class="btn btn-primary" onclick="document.getElementById('input-camera').click()">
             📷 Tirar Foto
           </button>
-          <button type="button" class="btn btn-secondary" onclick="document.getElementById('input-gallery').click()">
+          <button class="btn btn-secondary" onclick="document.getElementById('input-gallery').click()">
             🖼️ Galeria
           </button>
         </div>
@@ -320,18 +269,18 @@
           <canvas id="guest-canvas"></canvas>
           <p style="font-size:0.72rem; color:#a1a1aa; margin-top:6px;">Arraste com 1 dedo, faça pinça com 2 dedos ou use os botões:</p>
           <div class="adjust-controls">
-            <button type="button" onclick="adjustPhoto(0, -0.10, 0)">⬆️ Subir</button>
-            <button type="button" onclick="adjustPhoto(0, 0.10, 0)">⬇️ Descer</button>
-            <button type="button" onclick="resetPhoto()">🔄 Centralizar</button>
-            <button type="button" onclick="adjustPhoto(-0.10, 0, 0)">⬅️ Esquerda</button>
-            <button type="button" onclick="adjustPhoto(0.10, 0, 0)">➡️ Direita</button>
-            <button type="button" onclick="adjustPhoto(0, 0, 0.2)">➕ Zoom</button>
-            <button type="button" onclick="adjustPhoto(0, 0, -0.2)">➖ Zoom</button>
+            <button onclick="adjustPhoto(0, -0.10, 0)">⬆️ Subir</button>
+            <button onclick="adjustPhoto(0, 0.10, 0)">⬇️ Descer</button>
+            <button onclick="resetPhoto()">🔄 Centralizar</button>
+            <button onclick="adjustPhoto(-0.10, 0, 0)">⬅️ Esquerda</button>
+            <button onclick="adjustPhoto(0.10, 0, 0)">➡️ Direita</button>
+            <button onclick="adjustPhoto(0, 0, 0.2)">➕ Zoom</button>
+            <button onclick="adjustPhoto(0, 0, -0.2)">➖ Zoom</button>
           </div>
         </div>
       </div>
 
-      <button id="btn-send-photo" type="button" class="btn btn-success" disabled onclick="sendPhotoToTV()">
+      <button id="btn-send-photo" class="btn btn-success" disabled onclick="sendPhotoToTV()">
         🚀 Enviar Foto para o Telão
       </button>
       <p id="guest-feedback" style="text-align:center; margin-top:12px; font-weight:700; font-size:0.9rem;"></p>
@@ -343,17 +292,10 @@
     <div class="admin-box">
       <div class="admin-header">
         <h3>⚙️ Painel do Administrador</h3>
-        <button type="button" class="btn btn-secondary" style="width:auto; padding:8px 14px;" onclick="closeAdmin()">✕ Fechar</button>
+        <button class="btn btn-secondary" style="width:auto; padding:8px 14px;" onclick="closeAdmin()">✕ Fechar</button>
       </div>
 
       <div class="admin-grid">
-        <div class="control-group">
-          <label>Identificação desta Tela</label>
-          <select id="cfg-screen-code" onchange="changeTVScreenCode(this.value)">
-            <option value="TELA-01">TELA-01</option>
-            <option value="TELA-02">TELA-02</option>
-          </select>
-        </div>
         <div class="control-group">
           <label>Tempo de cada slide (segundos)</label>
           <input type="number" id="cfg-duration" min="2" max="30" value="5" onchange="saveSettings()">
@@ -381,10 +323,10 @@
       </div>
 
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-        <button type="button" class="btn btn-primary" style="flex:1;" onclick="exportSlideshowVideo()">
+        <button class="btn btn-primary" style="flex:1;" onclick="exportSlideshowVideo()">
           🎬 Gerar Vídeo do Slide (MP4 / WebM)
         </button>
-        <button type="button" class="btn btn-secondary" style="width:auto;" onclick="clearAllPhotos()">
+        <button class="btn btn-secondary" style="width:auto;" onclick="clearAllPhotos()">
           🗑️ Limpar Todas
         </button>
       </div>
@@ -396,23 +338,6 @@
   </div>
 
   <script>
-    // Impede zoom de dois toques na página inteira (mantendo o zoom apenas na foto do canvas)
-    let lastTouchEnd = 0;
-    document.addEventListener("touchend", (e) => {
-      if (e.target && e.target.id === "guest-canvas") return;
-      const now = Date.now();
-      if (now - lastTouchEnd <= 300) {
-        e.preventDefault();
-      }
-      lastTouchEnd = now;
-    }, { passive: false });
-
-    document.addEventListener("gesturestart", (e) => {
-      if (!e.target || e.target.id !== "guest-canvas") {
-        e.preventDefault();
-      }
-    }, { passive: false });
-
     const PEER_CONFIG = {
       debug: 1,
       config: {
@@ -441,30 +366,14 @@
       {
         name: "Moldura 1",
         src: "moldura1.jpg",
-        hole: { x: 0.295, y: 0.300, w: 0.625, h: 0.495, r: 20 }
+        hole: { x: 0.235, y: 0.150, w: 0.545, h: 0.540, r: 28 }
       },
       {
         name: "Moldura 2",
         src: "moldura2.jpg",
-        hole: { x: 0.155, y: 0.215, w: 0.690, h: 0.560, r: 20 }
+        hole: { x: 0.225, y: 0.270, w: 0.700, h: 0.530, r: 28 }
       }
     ];
-
-    /* =====================================================================
-       CONFIGURAÇÃO DE TELAS FIXAS (QR CODE ÚNICO PARA IMPRESSÃO)
-       ===================================================================== */
-    const AVAILABLE_SCREENS = ["TELA-01", "TELA-02"];
-    const urlParams = new URLSearchParams(window.location.search);
-
-    const urlScreenParam = (urlParams.get("tela") || "").toUpperCase();
-    const savedTVScreen = (localStorage.getItem("festa_tv_screen_code") || "TELA-01").toUpperCase();
-    let activeTVScreenCode = AVAILABLE_SCREENS.includes(urlScreenParam)
-      ? urlScreenParam
-      : (AVAILABLE_SCREENS.includes(savedTVScreen) ? savedTVScreen : "TELA-01");
-
-    const initialGuestScreen = AVAILABLE_SCREENS.includes(urlScreenParam) ? urlScreenParam : AVAILABLE_SCREENS[0];
-    let targetRoomId = (urlParams.get("sala") || initialGuestScreen).toLowerCase();
-    const isGuestMode = urlParams.has("sala") || urlParams.get("modo") === "convidado";
 
     let db;
     const DB_NAME = "FestaArthurDB";
@@ -515,7 +424,10 @@
       });
     }
 
-    let tvPeer = null;
+    const urlParams = new URLSearchParams(window.location.search);
+    const hostPeerIdFromUrl = urlParams.get("sala");
+    const isGuestMode = Boolean(hostPeerIdFromUrl);
+
     let photos = [];
     let currentSlideIndex = 0;
     let slideTimer = null;
@@ -528,66 +440,45 @@
 
     window.addEventListener("DOMContentLoaded", async () => {
       if (isGuestMode) {
-        document.body.classList.add("guest-mode");
         document.getElementById("screen-tv").style.display = "none";
         document.getElementById("screen-guest").style.display = "block";
-        initGuestMode(targetRoomId);
+        initGuestMode(hostPeerIdFromUrl);
       } else {
-        document.body.classList.add("tv-mode");
         await initDB();
         photos = await dbGetAllPhotos();
         applySettingsToUI();
-        renderFixedQRCode();
         initTVMode();
         startSlideshow();
       }
     });
 
-    function renderFixedQRCode() {
-      const baseUrl = window.location.origin + window.location.pathname;
-      const fixedGuestUrl = `${baseUrl}?modo=convidado`;
-
-      document.getElementById("qrcode-box").innerHTML = "";
-      new QRCode(document.getElementById("qrcode-box"), {
-        text: fixedGuestUrl,
-        width: 135,
-        height: 135,
-        colorDark: "#09090b",
-        colorLight: "#ffffff",
-        correctLevel: QRCode.CorrectLevel.M
-      });
-    }
-
-    function changeTVScreenCode(newCode) {
-      const normalized = String(newCode || "TELA-01").toUpperCase();
-      if (!AVAILABLE_SCREENS.includes(normalized)) return;
-      activeTVScreenCode = normalized;
-      localStorage.setItem("festa_tv_screen_code", normalized);
-      initTVMode();
-    }
-
     function initTVMode() {
-      const badge = document.getElementById("tv-room-badge");
-      if (badge) badge.innerText = `TELA: ${activeTVScreenCode}`;
-
-      const screenSelect = document.getElementById("cfg-screen-code");
-      if (screenSelect) screenSelect.value = activeTVScreenCode;
-
-      if (tvPeer) {
-        try { tvPeer.destroy(); } catch (_) {}
-        tvPeer = null;
+      let savedRoomId = localStorage.getItem("festa_room_id");
+      if (!savedRoomId) {
+        savedRoomId = "arthur-" + Math.random().toString(36).substring(2, 8);
+        localStorage.setItem("festa_room_id", savedRoomId);
       }
 
-      const peerId = activeTVScreenCode.toLowerCase();
-      tvPeer = new Peer(peerId, PEER_CONFIG);
+      const peer = new Peer(savedRoomId, PEER_CONFIG);
       const dot = document.getElementById("connection-dot");
-      dot.style.background = "#eab308";
 
-      tvPeer.on("open", () => {
+      peer.on("open", (id) => {
         dot.style.background = "#22c55e";
+        const baseUrl = window.location.origin + window.location.pathname;
+        const guestUrl = `${baseUrl}?sala=${encodeURIComponent(id)}`;
+
+        document.getElementById("qrcode-box").innerHTML = "";
+        new QRCode(document.getElementById("qrcode-box"), {
+          text: guestUrl,
+          width: 135,
+          height: 135,
+          colorDark: "#09090b",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
       });
 
-      tvPeer.on("connection", (conn) => {
+      peer.on("connection", (conn) => {
         conn.on("data", async (payload) => {
           if (payload && payload.type === "NEW_PHOTO" && payload.dataUrl) {
             const newPhoto = {
@@ -612,14 +503,13 @@
         });
       });
 
-      tvPeer.on("disconnected", () => {
+      peer.on("disconnected", () => {
         dot.style.background = "#eab308";
-        tvPeer.reconnect();
+        peer.reconnect();
       });
 
-      tvPeer.on("error", (err) => {
+      peer.on("error", () => {
         dot.style.background = "#ef4444";
-        console.warn("Peer TV:", err);
       });
     }
 
@@ -695,8 +585,7 @@
     let guestPeer = null;
     let hostConn = null;
     let selectedFrameIndex = 0;
-    let loadedFrameImgs = [];
-    let cutoutFrames = [];
+    let processedFrames = [];
     let frameDimensions = [];
     let userRawImage = null;
 
@@ -707,8 +596,16 @@
     function createCutoutFrame(rawImg, frameIdx) {
       const maxSide = 1200;
       const ratio = rawImg.width / rawImg.height;
-      const W = ratio >= 1 ? maxSide : Math.round(maxSide * ratio);
-      const H = ratio >= 1 ? Math.round(maxSide / ratio) : maxSide;
+      let W, H;
+
+      if (ratio >= 1) {
+        W = maxSide;
+        H = Math.round(maxSide / ratio);
+      } else {
+        H = maxSide;
+        W = Math.round(maxSide * ratio);
+      }
+
       frameDimensions[frameIdx] = { W, H };
 
       const offCanvas = document.createElement("canvas");
@@ -718,46 +615,50 @@
       ctx.drawImage(rawImg, 0, 0, W, H);
 
       const hole = FRAMES_CONFIG[frameIdx].hole;
-      const hx = Math.max(0, Math.round(hole.x * W));
-      const hy = Math.max(0, Math.round(hole.y * H));
-      const hw = Math.min(W - hx, Math.round(hole.w * W));
-      const hh = Math.min(H - hy, Math.round(hole.h * H));
+      const hx = Math.round(hole.x * W);
+      const hy = Math.round(hole.y * H);
+      const hw = Math.round(hole.w * W);
+      const hh = Math.round(hole.h * H);
 
       const imgData = ctx.getImageData(hx, hy, hw, hh);
       const data = imgData.data;
+
       const visited = new Uint8Array(hw * hh);
       const queue = [];
 
-      let startIdx = Math.floor(hh / 2) * hw + Math.floor(hw / 2);
+      let bestIdx = Math.floor(hh / 2) * hw + Math.floor(hw / 2);
       let bestSum = -1;
-      for (let y = Math.floor(hh * 0.2); y < Math.floor(hh * 0.8); y += 3) {
-        for (let x = Math.floor(hw * 0.2); x < Math.floor(hw * 0.8); x += 3) {
+      for (let y = Math.floor(hh * 0.25); y < Math.floor(hh * 0.75); y += 4) {
+        for (let x = Math.floor(hw * 0.25); x < Math.floor(hw * 0.75); x += 4) {
           const idx = y * hw + x;
           const p4 = idx * 4;
           const sum = data[p4] + data[p4 + 1] + data[p4 + 2];
           if (sum > bestSum) {
             bestSum = sum;
-            startIdx = idx;
+            bestIdx = idx;
           }
         }
       }
 
-      queue.push(startIdx);
-      visited[startIdx] = 1;
+      queue.push(bestIdx);
+      visited[bestIdx] = 1;
 
-      const isWhite = (px) => {
-        const i = px * 4;
-        return data[i] > 225 && data[i + 1] > 225 && data[i + 2] > 225;
+      const isNearWhite = (pxIdx) => {
+        const i = pxIdx * 4;
+        return data[i] > 230 && data[i + 1] > 230 && data[i + 2] > 230;
       };
 
       let head = 0;
       while (head < queue.length) {
         const curr = queue[head++];
-        if (!isWhite(curr)) continue;
-        data[curr * 4 + 3] = 0;
+        if (!isNearWhite(curr)) continue;
+
+        const p4 = curr * 4;
+        data[p4 + 3] = 0;
 
         const x = curr % hw;
         const y = (curr - x) / hw;
+
         if (x > 0 && !visited[curr - 1]) { visited[curr - 1] = 1; queue.push(curr - 1); }
         if (x < hw - 1 && !visited[curr + 1]) { visited[curr + 1] = 1; queue.push(curr + 1); }
         if (y > 0 && !visited[curr - hw]) { visited[curr - hw] = 1; queue.push(curr - hw); }
@@ -768,26 +669,12 @@
       return offCanvas;
     }
 
-    function changeTargetScreen(newScreenCode) {
-      targetRoomId = String(newScreenCode || AVAILABLE_SCREENS[0]).toLowerCase();
-      if (hostConn) {
-        try { hostConn.close(); } catch (_) {}
-        hostConn = null;
-      }
-      const statusEl = document.getElementById("guest-conn-status");
-      if (statusEl) {
-        statusEl.innerHTML = `Conectando à tela <strong>${targetRoomId.toUpperCase()}</strong>...`;
-        statusEl.style.color = "#facc15";
-      }
-      connectToHost(targetRoomId);
-    }
-
     function connectToHost(hostId) {
       if (!guestPeer || guestPeer.destroyed) return;
       hostConn = guestPeer.connect(hostId, { reliable: true });
 
       hostConn.on("open", () => {
-        document.getElementById("guest-conn-status").innerHTML = `🟢 Conectado à tela <strong>${hostId.toUpperCase()}</strong>! Pronto para enviar.`;
+        document.getElementById("guest-conn-status").innerHTML = "🟢 Conectado ao telão! Pronto para enviar.";
         document.getElementById("guest-conn-status").style.color = "#4ade80";
       });
 
@@ -802,33 +689,19 @@
       });
 
       hostConn.on("close", () => {
-        if (targetRoomId !== hostId) return;
-        document.getElementById("guest-conn-status").innerHTML = `🟡 Reconectando à tela <strong>${hostId.toUpperCase()}</strong>...`;
+        document.getElementById("guest-conn-status").innerHTML = "🟡 Reconectando ao telão...";
         document.getElementById("guest-conn-status").style.color = "#facc15";
-        setTimeout(() => {
-          if (targetRoomId === hostId) connectToHost(hostId);
-        }, 2000);
+        setTimeout(() => connectToHost(hostId), 2000);
       });
     }
 
     function initGuestMode(hostId) {
-      const selectEl = document.getElementById("guest-screen-select");
-      if (selectEl) {
-        const upperHost = hostId.toUpperCase();
-        if ([...selectEl.options].some(opt => opt.value === upperHost)) {
-          selectEl.value = upperHost;
-        }
-      }
-
-      document.getElementById("guest-conn-status").innerHTML = `Conectando à tela <strong>${hostId.toUpperCase()}</strong>...`;
-
       FRAMES_CONFIG.forEach((f, idx) => {
         const img = new Image();
         img.crossOrigin = "anonymous";
         img.src = f.src;
         img.onload = () => {
-          loadedFrameImgs[idx] = img;
-          cutoutFrames[idx] = createCutoutFrame(img, idx);
+          processedFrames[idx] = createCutoutFrame(img, idx);
           if (userRawImage) composeGuestImage();
         };
       });
@@ -836,10 +709,10 @@
       setupCanvasDrag();
 
       guestPeer = new Peer(PEER_CONFIG);
-      guestPeer.on("open", () => connectToHost(targetRoomId));
+      guestPeer.on("open", () => connectToHost(hostId));
       guestPeer.on("disconnected", () => guestPeer.reconnect());
       guestPeer.on("error", () => {
-        document.getElementById("guest-conn-status").innerText = "🔴 Erro de rede. Verifique sua internet ou tente novamente.";
+        document.getElementById("guest-conn-status").innerText = "🔴 Erro de rede. Verifique sua internet ou escaneie novamente.";
         document.getElementById("guest-conn-status").style.color = "#f87171";
       });
     }
@@ -915,7 +788,6 @@
       canvas.addEventListener("touchstart", (e) => {
         if (!userRawImage) return;
         e.preventDefault();
-        e.stopPropagation();
 
         if (e.touches.length === 1) {
           isDragging = true;
@@ -932,7 +804,6 @@
       canvas.addEventListener("touchmove", (e) => {
         if (!userRawImage) return;
         e.preventDefault();
-        e.stopPropagation();
 
         const { hw, hh } = getCanvasScale();
 
@@ -1007,6 +878,7 @@
       const canvas = document.getElementById("guest-canvas");
       const ctx = canvas.getContext("2d");
       const frameCfg = FRAMES_CONFIG[selectedFrameIndex];
+      const frameCanvas = processedFrames[selectedFrameIndex];
       const dims = frameDimensions[selectedFrameIndex] || { W: 900, H: 1200 };
 
       canvas.width = dims.W;
@@ -1020,7 +892,7 @@
       const hy = frameCfg.hole.y * dims.H;
       const hw = frameCfg.hole.w * dims.W;
       const hh = frameCfg.hole.h * dims.H;
-      const hr = frameCfg.hole.r || 20;
+      const hr = frameCfg.hole.r || 24;
 
       if (userRawImage) {
         ctx.save();
@@ -1030,11 +902,19 @@
 
         const imgRatio = userRawImage.width / userRawImage.height;
         const holeRatio = hw / hh;
-        const baseW = imgRatio > holeRatio ? hh * imgRatio : hw;
-        const baseH = imgRatio > holeRatio ? hh : hw / imgRatio;
+        let baseW, baseH;
+
+        if (imgRatio > holeRatio) {
+          baseH = hh;
+          baseW = baseH * imgRatio;
+        } else {
+          baseW = hw;
+          baseH = baseW / imgRatio;
+        }
 
         const drawW = baseW * photoTransform.zoom;
         const drawH = baseH * photoTransform.zoom;
+
         const rangeX = Math.max(hw * 0.45, (drawW - hw) / 2);
         const rangeY = Math.max(hh * 0.45, (drawH - hh) / 2);
 
@@ -1045,16 +925,15 @@
         ctx.restore();
       }
 
-      const overlay = cutoutFrames[selectedFrameIndex] || loadedFrameImgs[selectedFrameIndex];
-      if (overlay) {
-        ctx.drawImage(overlay, 0, 0, dims.W, dims.H);
+      if (frameCanvas) {
+        ctx.drawImage(frameCanvas, 0, 0, dims.W, dims.H);
       }
     }
 
     function sendPhotoToTV() {
       if (!hostConn || !hostConn.open) {
-        connectToHost(targetRoomId);
-        alert(`Restabelecendo conexão com ${targetRoomId.toUpperCase()}... Aguarde 2 segundos e toque em Enviar novamente.`);
+        connectToHost(hostPeerIdFromUrl);
+        alert("Restabelecendo conexão com o telão... Aguarde 2 segundos e toque em Enviar novamente.");
         return;
       }
       const canvas = document.getElementById("guest-canvas");
@@ -1089,7 +968,6 @@
     }
 
     function applySettingsToUI() {
-      document.getElementById("cfg-screen-code").value = activeTVScreenCode;
       document.getElementById("cfg-duration").value = settings.duration;
       document.getElementById("cfg-transition").value = settings.transition;
       document.getElementById("cfg-order").value = settings.order;
@@ -1118,8 +996,8 @@
         card.innerHTML = `
           <img src="${p.dataUrl}" alt="Foto">
           <div class="admin-photo-btns">
-            <button type="button" class="btn-mini btn-wpp" onclick="shareWhatsApp('${p.id}')">WhatsApp</button>
-            <button type="button" class="btn-mini btn-del" onclick="removePhoto('${p.id}')">Excluir</button>
+            <button class="btn-mini btn-wpp" onclick="shareWhatsApp('${p.id}')">WhatsApp</button>
+            <button class="btn-mini btn-del" onclick="removePhoto('${p.id}')">Excluir</button>
           </div>
         `;
         container.appendChild(card);
