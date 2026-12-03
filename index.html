@@ -417,7 +417,7 @@
        CONFIGURAÇÃO DAS MOLDURAS (Área interna onde a foto aparece)
        ===================================================================== */
     const FRAMES_CONFIG = [
-        {
+      {
         name: "Moldura 1",
         src: "moldura1.jpg",
         hole: { x: 0.285, y: 0.292, w: 0.665, h: 0.530, r: 28 }
@@ -478,7 +478,6 @@
       });
     }
 
-    // Código fixo da tela (se quiser travar em "TELA-01", basta alterar a string abaixo)
     const FIXED_ROOM_CODE = localStorage.getItem("festa_room_code") || (() => {
       const code = "TELA-" + Math.random().toString(36).substring(2, 6).toUpperCase();
       localStorage.setItem("festa_room_code", code);
@@ -525,7 +524,6 @@
 
       peer.on("open", () => {
         dot.style.background = "#22c55e";
-        // URL fixa sem código dinâmico, ideal para imprimir o QR Code nas mesas
         const baseUrl = window.location.origin + window.location.pathname;
         const fixedGuestUrl = `${baseUrl}?modo=convidado`;
 
@@ -642,12 +640,13 @@
     }
 
     /* =====================================================================
-       MODO CONVIDADO: PROPORÇÃO ORIGINAL + MOLDURA MULTIPLY + PINÇA/ARRASTE
+       MODO CONVIDADO: PROPORÇÃO ORIGINAL + RECORTE DO BRANCO + PINÇA/ARRASTE
        ===================================================================== */
     let guestPeer = null;
     let hostConn = null;
     let selectedFrameIndex = 0;
     let loadedFrameImgs = [];
+    let cutoutFrames = [];
     let frameDimensions = [];
     let userRawImage = null;
 
@@ -655,20 +654,68 @@
     let isDragging = false;
     let lastPointer = { x: 0, y: 0 };
 
-    function computeFrameDimensions(rawImg, frameIdx) {
+    function createCutoutFrame(rawImg, frameIdx) {
       const maxSide = 1200;
       const ratio = rawImg.width / rawImg.height;
-      let W, H;
+      const W = ratio >= 1 ? maxSide : Math.round(maxSide * ratio);
+      const H = ratio >= 1 ? Math.round(maxSide / ratio) : maxSide;
+      frameDimensions[frameIdx] = { W, H };
 
-      if (ratio >= 1) {
-        W = maxSide;
-        H = Math.round(maxSide / ratio);
-      } else {
-        H = maxSide;
-        W = Math.round(maxSide * ratio);
+      const offCanvas = document.createElement("canvas");
+      offCanvas.width = W;
+      offCanvas.height = H;
+      const ctx = offCanvas.getContext("2d");
+      ctx.drawImage(rawImg, 0, 0, W, H);
+
+      const hole = FRAMES_CONFIG[frameIdx].hole;
+      const hx = Math.max(0, Math.round(hole.x * W));
+      const hy = Math.max(0, Math.round(hole.y * H));
+      const hw = Math.min(W - hx, Math.round(hole.w * W));
+      const hh = Math.min(H - hy, Math.round(hole.h * H));
+
+      const imgData = ctx.getImageData(hx, hy, hw, hh);
+      const data = imgData.data;
+      const visited = new Uint8Array(hw * hh);
+      const queue = [];
+
+      let startIdx = Math.floor(hh / 2) * hw + Math.floor(hw / 2);
+      let bestSum = -1;
+      for (let y = Math.floor(hh * 0.2); y < Math.floor(hh * 0.8); y += 3) {
+        for (let x = Math.floor(hw * 0.2); x < Math.floor(hw * 0.8); x += 3) {
+          const idx = y * hw + x;
+          const p4 = idx * 4;
+          const sum = data[p4] + data[p4 + 1] + data[p4 + 2];
+          if (sum > bestSum) {
+            bestSum = sum;
+            startIdx = idx;
+          }
+        }
       }
 
-      frameDimensions[frameIdx] = { W, H };
+      queue.push(startIdx);
+      visited[startIdx] = 1;
+
+      const isWhite = (px) => {
+        const i = px * 4;
+        return data[i] > 225 && data[i + 1] > 225 && data[i + 2] > 225;
+      };
+
+      let head = 0;
+      while (head < queue.length) {
+        const curr = queue[head++];
+        if (!isWhite(curr)) continue;
+        data[curr * 4 + 3] = 0;
+
+        const x = curr % hw;
+        const y = (curr - x) / hw;
+        if (x > 0 && !visited[curr - 1]) { visited[curr - 1] = 1; queue.push(curr - 1); }
+        if (x < hw - 1 && !visited[curr + 1]) { visited[curr + 1] = 1; queue.push(curr + 1); }
+        if (y > 0 && !visited[curr - hw]) { visited[curr - hw] = 1; queue.push(curr - hw); }
+        if (y < hh - 1 && !visited[curr + hw]) { visited[curr + hw] = 1; queue.push(curr + hw); }
+      }
+
+      ctx.putImageData(imgData, hx, hy);
+      return offCanvas;
     }
 
     function connectToHost(hostId) {
@@ -706,7 +753,7 @@
         img.src = f.src;
         img.onload = () => {
           loadedFrameImgs[idx] = img;
-          computeFrameDimensions(img, idx);
+          cutoutFrames[idx] = createCutoutFrame(img, idx);
           if (userRawImage) composeGuestImage();
         };
       });
@@ -885,7 +932,6 @@
       const canvas = document.getElementById("guest-canvas");
       const ctx = canvas.getContext("2d");
       const frameCfg = FRAMES_CONFIG[selectedFrameIndex];
-      const rawFrameImg = loadedFrameImgs[selectedFrameIndex];
       const dims = frameDimensions[selectedFrameIndex] || { W: 900, H: 1200 };
 
       canvas.width = dims.W;
@@ -899,7 +945,7 @@
       const hy = frameCfg.hole.y * dims.H;
       const hw = frameCfg.hole.w * dims.W;
       const hh = frameCfg.hole.h * dims.H;
-      const hr = frameCfg.hole.r || 22;
+      const hr = frameCfg.hole.r || 20;
 
       if (userRawImage) {
         ctx.save();
@@ -909,19 +955,11 @@
 
         const imgRatio = userRawImage.width / userRawImage.height;
         const holeRatio = hw / hh;
-        let baseW, baseH;
-
-        if (imgRatio > holeRatio) {
-          baseH = hh;
-          baseW = baseH * imgRatio;
-        } else {
-          baseW = hw;
-          baseH = baseW / imgRatio;
-        }
+        const baseW = imgRatio > holeRatio ? hh * imgRatio : hw;
+        const baseH = imgRatio > holeRatio ? hh : hw / imgRatio;
 
         const drawW = baseW * photoTransform.zoom;
         const drawH = baseH * photoTransform.zoom;
-
         const rangeX = Math.max(hw * 0.45, (drawW - hw) / 2);
         const rangeY = Math.max(hh * 0.45, (drawH - hh) / 2);
 
@@ -932,11 +970,9 @@
         ctx.restore();
       }
 
-      if (rawFrameImg) {
-        ctx.save();
-        ctx.globalCompositeOperation = "multiply";
-        ctx.drawImage(rawFrameImg, 0, 0, dims.W, dims.H);
-        ctx.restore();
+      const overlay = cutoutFrames[selectedFrameIndex] || loadedFrameImgs[selectedFrameIndex];
+      if (overlay) {
+        ctx.drawImage(overlay, 0, 0, dims.W, dims.H);
       }
     }
 
