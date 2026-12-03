@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aniversário do Arthur - Telão Interativo</title>
+
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --primary: #e11d48;
+      --primary-dark: #9f1239;
+      --bg-dark: #09090b;
+      --card-bg: #18181b;
+      --text-light: #fafafa;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Montserrat', sans-serif; }
+    body { background: var(--bg-dark); color: var(--text-light); overflow: hidden; height: 100vh; width: 100vw; }
+
+    /* ================= TELA DO TELÃO (SLIDESHOW) ================= */
+    #screen-tv {
+      position: relative; width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, #27090d 0%, #09090b 100%);
+    }
+
+    #slide-stage {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+    }
+
+    .slide-img {
+      max-width: 92vw; max-height: 92vh;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.85);
+      object-fit: contain;
+      position: absolute;
+      transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .anim-fade-enter { opacity: 0; transform: scale(0.96); }
+    .anim-fade-active { opacity: 1; transform: scale(1); }
+    .anim-fade-exit { opacity: 0; transform: scale(1.04); }
+
+    .anim-slide-enter { opacity: 0; transform: translateX(100vw); }
+    .anim-slide-active { opacity: 1; transform: translateX(0); }
+    .anim-slide-exit { opacity: 0; transform: translateX(-100vw); }
+
+    .anim-zoom-enter { opacity: 0; transform: scale(0.4) rotate(-4deg); }
+    .anim-zoom-active { opacity: 1; transform: scale(1) rotate(0deg); }
+    .anim-zoom-exit { opacity: 0; transform: scale(1.4); }
+
+    #empty-state {
+      text-align: center; padding: 40px;
+      background: rgba(24, 24, 27, 0.85);
+      border: 2px solid var(--primary);
+      border-radius: 24px; max-width: 600px;
+    }
+    #empty-state h1 { font-size: 2.4rem; font-weight: 900; color: #fff; text-transform: uppercase; margin-bottom: 12px; }
+    #empty-state p { font-size: 1.1rem; color: #d4d4d8; line-height: 1.5; }
+
+    #qr-widget {
+      position: fixed; bottom: 24px; right: 24px; z-index: 50;
+      background: rgba(255, 255, 255, 0.96); color: #09090b;
+      padding: 14px; border-radius: 20px;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.7);
+      display: flex; flex-direction: column; align-items: center;
+      border: 4px solid var(--primary);
+      transition: transform 0.3s;
+    }
+    #qr-widget:hover { transform: scale(1.04); }
+    #qrcode-box { padding: 4px; background: #fff; border-radius: 8px; }
+    #qr-widget span {
+      margin-top: 8px; font-weight: 900; font-size: 0.78rem;
+      text-transform: uppercase; text-align: center; color: #b91c1c;
+      letter-spacing: 0.5px;
+    }
+    #connection-dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: #eab308; margin-right: 4px;
+    }
+
+    #btn-open-admin {
+      position: fixed; top: 18px; left: 18px; z-index: 60;
+      background: rgba(24, 24, 27, 0.7); color: #a1a1aa;
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 8px 14px; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 600; cursor: pointer;
+      backdrop-filter: blur(8px); transition: 0.2s;
+    }
+    #btn-open-admin:hover { background: var(--primary); color: #fff; }
+
+    #toast-new-photo {
+      position: fixed; top: 24px; right: 24px; z-index: 70;
+      background: #16a34a; color: #fff; padding: 12px 22px;
+      border-radius: 12px; font-weight: 800; font-size: 0.95rem;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      transform: translateY(-120px); transition: transform 0.4s ease;
+    }
+    #toast-new-photo.show { transform: translateY(0); }
+
+    /* ================= TELA DO CONVIDADO (CELULAR) ================= */
+    #screen-guest {
+      display: none; width: 100%; height: 100%; overflow-y: auto;
+      background: #09090b; padding: 20px 16px 60px;
+    }
+    .guest-container { max-width: 480px; margin: 0 auto; }
+    .guest-header { text-align: center; margin-bottom: 20px; }
+    .guest-header h2 { font-size: 1.5rem; font-weight: 900; color: #fff; }
+    .guest-header p { font-size: 0.88rem; color: #a1a1aa; margin-top: 4px; }
+
+    .card {
+      background: var(--card-bg); border: 1px solid #27272a;
+      border-radius: 18px; padding: 16px; margin-bottom: 16px;
+    }
+    .step-title {
+      font-size: 0.85rem; font-weight: 800; text-transform: uppercase;
+      color: #f43f5e; margin-bottom: 12px; display: block;
+    }
+
+    .frames-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .frame-option {
+      border: 3px solid #27272a; border-radius: 12px; padding: 6px;
+      cursor: pointer; text-align: center; background: #09090b; transition: 0.2s;
+    }
+    .frame-option.selected { border-color: #f43f5e; background: rgba(244, 63, 94, 0.12); }
+    .frame-option img { width: 100%; height: 110px; object-fit: contain; border-radius: 8px; }
+    .frame-option span { display: block; font-size: 0.78rem; font-weight: 700; margin-top: 6px; }
+
+    .photo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn {
+      border: none; border-radius: 12px; padding: 14px 12px;
+      font-weight: 800; font-size: 0.9rem; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: 0.2s; width: 100%;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:active { transform: scale(0.97); }
+    .btn-secondary { background: #27272a; color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; font-size: 1rem; padding: 16px; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    #guest-preview-wrap {
+      margin-top: 14px; text-align: center; display: none;
+      touch-action: none;
+    }
+    #guest-canvas {
+      max-width: 100%; max-height: 420px; width: auto; height: auto;
+      border-radius: 12px; border: 2px solid #3f3f46; background: #111;
+      touch-action: none;
+    }
+    .adjust-controls {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;
+    }
+    .adjust-controls button {
+      background: #27272a; color: #fff; border: none; padding: 9px 8px;
+      border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+    }
+    .adjust-controls button:active { background: #3f3f46; }
+
+    /* ================= MODAL DO ADMINISTRADOR ================= */
+    #admin-modal {
+      display: none; position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,0.85); backdrop-filter: blur(6px);
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    .admin-box {
+      background: #18181b; border: 1px solid #3f3f46; border-radius: 22px;
+      width: 100%; max-width: 820px; max-height: 90vh; overflow-y: auto;
+      padding: 24px;
+    }
+    .admin-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;
+    }
+    .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .control-group label { display: block; font-size: 0.78rem; font-weight: 700; color: #a1a1aa; margin-bottom: 6px; }
+    .control-group select, .control-group input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      background: #09090b; border: 1px solid #3f3f46; color: #fff; font-weight: 600;
+    }
+
+    .admin-photos-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px; margin-top: 14px;
+    }
+    .admin-photo-card {
+      background: #09090b; border: 1px solid #27272a; border-radius: 12px;
+      padding: 8px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .admin-photo-card img { width: 100%; height: 110px; object-fit: cover; border-radius: 8px; }
+    .admin-photo-btns { display: flex; gap: 6px; }
+    .btn-mini {
+      flex: 1; padding: 6px; border: none; border-radius: 6px;
+      font-size: 0.72rem; font-weight: 800; cursor: pointer; color: #fff;
+    }
+    .btn-wpp { background: #22c55e; }
+    .btn-del { background: #ef4444; }
+
+    #export-status {
+      display: none; margin-top: 12px; padding: 12px; border-radius: 10px;
+      background: rgba(225, 29, 72, 0.15); border: 1px solid var(--primary);
+      font-size: 0.85rem; font-weight: 700; text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= 1. TELA PRINCIPAL (TELÃO / TV) ================= -->
+  <div id="screen-tv">
+    <button id="btn-open-admin" onclick="openAdminAuth()">⚙️ Admin</button>
+    <div id="toast-new-photo">📸 Nova foto adicionada ao telão!</div>
+
+    <div id="slide-stage">
+      <div id="empty-state">
+        <h1>🎉 Aniversário do Arthur</h1>
+        <p>Aponte a câmera do seu celular para o <strong>QR Code</strong> no canto da tela, escolha sua moldura favorita e mande sua foto ao vivo para o telão!</p>
+      </div>
+    </div>
+
+    <div id="qr-widget">
+      <div id="qrcode-box"></div>
+      <span><i id="connection-dot"></i>Escaneie para<br>mandar sua foto!</span>
+    </div>
+  </div>
+
+  <!-- ================= 2. TELA DO CONVIDADO (ABERTA VIA QR CODE) ================= -->
+  <div id="screen-guest">
+    <div class="guest-container">
+      <div class="guest-header">
+        <h2>🎂 Aniversário do Arthur</h2>
+        <p id="guest-conn-status">Conectando ao telão da festa...</p>
+      </div>
+
+      <div class="card">
+        <span class="step-title">1. Escolha a Moldura</span>
+        <div class="frames-grid">
+          <div class="frame-option selected" data-frame="0" onclick="selectFrame(0)">
+            <img src="moldura1.jpg" alt="Moldura 1" onerror="this.src='https://placehold.co/300x200/b91c1c/fff?text=Moldura+1'">
+            <span>Moldura 1</span>
+          </div>
+          <div class="frame-option" data-frame="1" onclick="selectFrame(1)">
+            <img src="moldura2.jpg" alt="Moldura 2" onerror="this.src='https://placehold.co/200x300/b91c1c/fff?text=Moldura+2'">
+            <span>Moldura 2</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="step-title">2. Sua Foto</span>
+        <div class="photo-actions">
+          <button class="btn btn-primary" onclick="document.getElementById('input-camera').click()">
+            📷 Tirar Foto
+          </button>
+          <button class="btn btn-secondary" onclick="document.getElementById('input-gallery').click()">
+            🖼️ Galeria
+          </button>
+        </div>
+
+        <input type="file" id="input-camera" accept="image/*" capture="environment" style="display:none" onchange="handleGuestPhoto(event)">
+        <input type="file" id="input-gallery" accept="image/*" style="display:none" onchange="handleGuestPhoto(event)">
+
+        <div id="guest-preview-wrap">
+          <canvas id="guest-canvas"></canvas>
+          <p style="font-size:0.72rem; color:#a1a1aa; margin-top:6px;">Arraste com 1 dedo, faça pinça com 2 dedos ou use os botões:</p>
+          <div class="adjust-controls">
+            <button onclick="adjustPhoto(0, -0.10, 0)">⬆️ Subir</button>
+            <button onclick="adjustPhoto(0, 0.10, 0)">⬇️ Descer</button>
+            <button onclick="resetPhoto()">🔄 Centralizar</button>
+            <button onclick="adjustPhoto(-0.10, 0, 0)">⬅️ Esquerda</button>
+            <button onclick="adjustPhoto(0.10, 0, 0)">➡️ Direita</button>
+            <button onclick="adjustPhoto(0, 0, 0.2)">➕ Zoom</button>
+            <button onclick="adjustPhoto(0, 0, -0.2)">➖ Zoom</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-send-photo" class="btn btn-success" disabled onclick="sendPhotoToTV()">
+        🚀 Enviar Foto para o Telão
+      </button>
+      <p id="guest-feedback" style="text-align:center; margin-top:12px; font-weight:700; font-size:0.9rem;"></p>
+    </div>
+  </div>
+
+  <!-- ================= 3. PAINEL ADMINISTRADOR (COM SENHA) ================= -->
+  <div id="admin-modal">
+    <div class="admin-box">
+      <div class="admin-header">
+        <h3>⚙️ Painel do Administrador</h3>
+        <button class="btn btn-secondary" style="width:auto; padding:8px 14px;" onclick="closeAdmin()">✕ Fechar</button>
+      </div>
+
+      <div class="admin-grid">
+        <div class="control-group">
+          <label>Tempo de cada slide (segundos)</label>
+          <input type="number" id="cfg-duration" min="2" max="30" value="5" onchange="saveSettings()">
+        </div>
+        <div class="control-group">
+          <label>Efeito de Transição</label>
+          <select id="cfg-transition" onchange="saveSettings()">
+            <option value="fade">Suave (Fade)</option>
+            <option value="slide">Deslizar Lateral</option>
+            <option value="zoom">Zoom Dinâmico</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Ordem de Exibição</label>
+          <select id="cfg-order" onchange="saveSettings()">
+            <option value="newest">Mais recentes primeiro</option>
+            <option value="chronological">Ordem de chegada</option>
+            <option value="random">Aleatório</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Senha do Administrador</label>
+          <input type="text" id="cfg-password" value="arthur2026" onchange="saveSettings()">
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <button class="btn btn-primary" style="flex:1;" onclick="exportSlideshowVideo()">
+          🎬 Gerar Vídeo do Slide (MP4 / WebM)
+        </button>
+        <button class="btn btn-secondary" style="width:auto;" onclick="clearAllPhotos()">
+          🗑️ Limpar Todas
+        </button>
+      </div>
+      <div id="export-status"></div>
+
+      <h4 style="margin-top:18px; font-size:0.95rem;">Fotos na Fila (<span id="photo-count">0</span>)</h4>
+      <div class="admin-photos-grid" id="admin-photos-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const PEER_CONFIG = {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" },
+          { urls: "stun:stun.relay.metered.ca:80" },
+          {
+            urls: "turn:global.relay.metered.ca:80",
+            username: "e8dd65b92f6dde431c1330b7",
+            credential: "uWdWNmkhvyqTEAcO"
+          },
+          {
+            urls: "turn:global.relay.metered.ca:443?transport=tcp",
+            username: "e8dd65b92f6dde431c1330b7",
+            credential: "uWdWNmkhvyqTEAcO"
+          }
+        ]
+      }
+    };
+
+    /* =====================================================================
+       CONFIGURAÇÃO DAS MOLDURAS (Área interna onde a foto aparece)
+       ===================================================================== */
+    const FRAMES_CONFIG = [
+      {
+        name: "Moldura 1",
+        src: "moldura1.jpg",
+        hole: { x: 0.235, y: 0.150, w: 0.545, h: 0.540, r: 28 }
+      },
+      {
+        name: "Moldura 2",
+        src: "moldura2.jpg",
+        hole: { x: 0.225, y: 0.270, w: 0.700, h: 0.530, r: 28 }
+      }
+    ];
+
+    let db;
+    const DB_NAME = "FestaArthurDB";
+    const STORE_NAME = "photos";
+
+    function initDB() {
+      return new Promise((resolve) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: "id" });
+          }
+        };
+        req.onsuccess = (e) => { db = e.target.result; resolve(); };
+      });
+    }
+
+    function dbSavePhoto(photoObj) {
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put(photoObj);
+        tx.oncomplete = resolve;
+      });
+    }
+
+    function dbGetAllPhotos() {
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const req = tx.objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+      });
+    }
+
+    function dbDeletePhoto(id) {
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).delete(id);
+        tx.oncomplete = resolve;
+      });
+    }
+
+    function dbClearPhotos() {
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).clear();
+        tx.oncomplete = resolve;
+      });
+    }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const hostPeerIdFromUrl = urlParams.get("sala");
+    const isGuestMode = Boolean(hostPeerIdFromUrl);
+
+    let photos = [];
+    let currentSlideIndex = 0;
+    let slideTimer = null;
+    let settings = JSON.parse(localStorage.getItem("festa_settings")) || {
+      duration: 5,
+      transition: "fade",
+      order: "newest",
+      password: "arthur2026"
+    };
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      if (isGuestMode) {
+        document.getElementById("screen-tv").style.display = "none";
+        document.getElementById("screen-guest").style.display = "block";
+        initGuestMode(hostPeerIdFromUrl);
+      } else {
+        await initDB();
+        photos = await dbGetAllPhotos();
+        applySettingsToUI();
+        initTVMode();
+        startSlideshow();
+      }
+    });
+
+    function initTVMode() {
+      let savedRoomId = localStorage.getItem("festa_room_id");
+      if (!savedRoomId) {
+        savedRoomId = "arthur-" + Math.random().toString(36).substring(2, 8);
+        localStorage.setItem("festa_room_id", savedRoomId);
+      }
+
+      const peer = new Peer(savedRoomId, PEER_CONFIG);
+      const dot = document.getElementById("connection-dot");
+
+      peer.on("open", (id) => {
+        dot.style.background = "#22c55e";
+        const baseUrl = window.location.origin + window.location.pathname;
+        const guestUrl = `${baseUrl}?sala=${encodeURIComponent(id)}`;
+
+        document.getElementById("qrcode-box").innerHTML = "";
+        new QRCode(document.getElementById("qrcode-box"), {
+          text: guestUrl,
+          width: 135,
+          height: 135,
+          colorDark: "#09090b",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      });
+
+      peer.on("connection", (conn) => {
+        conn.on("data", async (payload) => {
+          if (payload && payload.type === "NEW_PHOTO" && payload.dataUrl) {
+            const newPhoto = {
+              id: Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+              dataUrl: payload.dataUrl,
+              createdAt: Date.now()
+            };
+            photos.push(newPhoto);
+            await dbSavePhoto(newPhoto);
+
+            conn.send({ type: "ACK" });
+
+            showNewPhotoToast();
+            if (settings.order === "newest") {
+              currentSlideIndex = 0;
+            } else {
+              currentSlideIndex = photos.length - 1;
+            }
+            renderCurrentSlide(true);
+            refreshAdminGallery();
+          }
+        });
+      });
+
+      peer.on("disconnected", () => {
+        dot.style.background = "#eab308";
+        peer.reconnect();
+      });
+
+      peer.on("error", () => {
+        dot.style.background = "#ef4444";
+      });
+    }
+
+    function showNewPhotoToast() {
+      const toast = document.getElementById("toast-new-photo");
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 3500);
+    }
+
+    function getOrderedPhotos() {
+      const list = [...photos];
+      if (settings.order === "newest") {
+        return list.sort((a, b) => b.createdAt - a.createdAt);
+      } else if (settings.order === "random") {
+        return list.sort(() => Math.random() - 0.5);
+      }
+      return list.sort((a, b) => a.createdAt - b.createdAt);
+    }
+
+    function startSlideshow() {
+      if (slideTimer) clearInterval(slideTimer);
+      renderCurrentSlide(false);
+      slideTimer = setInterval(() => {
+        const ordered = getOrderedPhotos();
+        if (ordered.length > 1) {
+          currentSlideIndex = (currentSlideIndex + 1) % ordered.length;
+          renderCurrentSlide(false);
+        }
+      }, settings.duration * 1000);
+    }
+
+    function renderCurrentSlide(immediate) {
+      const stage = document.getElementById("slide-stage");
+      const empty = document.getElementById("empty-state");
+      const ordered = getOrderedPhotos();
+
+      if (ordered.length === 0) {
+        stage.innerHTML = "";
+        stage.appendChild(empty);
+        empty.style.display = "block";
+        return;
+      }
+
+      if (empty) empty.style.display = "none";
+      if (currentSlideIndex >= ordered.length) currentSlideIndex = 0;
+
+      const photo = ordered[currentSlideIndex];
+      const anim = settings.transition;
+
+      const oldImgs = stage.querySelectorAll(".slide-img");
+      oldImgs.forEach(img => {
+        img.className = `slide-img anim-${anim}-exit`;
+        setTimeout(() => img.remove(), 800);
+      });
+
+      const img = document.createElement("img");
+      img.src = photo.dataUrl;
+      img.className = immediate ? `slide-img anim-${anim}-active` : `slide-img anim-${anim}-enter`;
+      stage.appendChild(img);
+
+      if (!immediate) {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            img.className = `slide-img anim-${anim}-active`;
+          });
+        });
+      }
+    }
+
+    /* =====================================================================
+       MODO CONVIDADO: PROPORÇÃO ORIGINAL + RECORTE DO BRANCO + PINÇA/ARRASTE
+       ===================================================================== */
+    let guestPeer = null;
+    let hostConn = null;
+    let selectedFrameIndex = 0;
+    let processedFrames = [];
+    let frameDimensions = [];
+    let userRawImage = null;
+
+    let photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
+    let isDragging = false;
+    let lastPointer = { x: 0, y: 0 };
+
+    function createCutoutFrame(rawImg, frameIdx) {
+      const maxSide = 1200;
+      const ratio = rawImg.width / rawImg.height;
+      let W, H;
+
+      if (ratio >= 1) {
+        W = maxSide;
+        H = Math.round(maxSide / ratio);
+      } else {
+        H = maxSide;
+        W = Math.round(maxSide * ratio);
+      }
+
+      frameDimensions[frameIdx] = { W, H };
+
+      const offCanvas = document.createElement("canvas");
+      offCanvas.width = W;
+      offCanvas.height = H;
+      const ctx = offCanvas.getContext("2d");
+      ctx.drawImage(rawImg, 0, 0, W, H);
+
+      const hole = FRAMES_CONFIG[frameIdx].hole;
+      const hx = Math.round(hole.x * W);
+      const hy = Math.round(hole.y * H);
+      const hw = Math.round(hole.w * W);
+      const hh = Math.round(hole.h * H);
+
+      const imgData = ctx.getImageData(hx, hy, hw, hh);
+      const data = imgData.data;
+
+      const visited = new Uint8Array(hw * hh);
+      const queue = [];
+
+      let bestIdx = Math.floor(hh / 2) * hw + Math.floor(hw / 2);
+      let bestSum = -1;
+      for (let y = Math.floor(hh * 0.25); y < Math.floor(hh * 0.75); y += 4) {
+        for (let x = Math.floor(hw * 0.25); x < Math.floor(hw * 0.75); x += 4) {
+          const idx = y * hw + x;
+          const p4 = idx * 4;
+          const sum = data[p4] + data[p4 + 1] + data[p4 + 2];
+          if (sum > bestSum) {
+            bestSum = sum;
+            bestIdx = idx;
+          }
+        }
+      }
+
+      queue.push(bestIdx);
+      visited[bestIdx] = 1;
+
+      const isNearWhite = (pxIdx) => {
+        const i = pxIdx * 4;
+        return data[i] > 230 && data[i + 1] > 230 && data[i + 2] > 230;
+      };
+
+      let head = 0;
+      while (head < queue.length) {
+        const curr = queue[head++];
+        if (!isNearWhite(curr)) continue;
+
+        const p4 = curr * 4;
+        data[p4 + 3] = 0;
+
+        const x = curr % hw;
+        const y = (curr - x) / hw;
+
+        if (x > 0 && !visited[curr - 1]) { visited[curr - 1] = 1; queue.push(curr - 1); }
+        if (x < hw - 1 && !visited[curr + 1]) { visited[curr + 1] = 1; queue.push(curr + 1); }
+        if (y > 0 && !visited[curr - hw]) { visited[curr - hw] = 1; queue.push(curr - hw); }
+        if (y < hh - 1 && !visited[curr + hw]) { visited[curr + hw] = 1; queue.push(curr + hw); }
+      }
+
+      ctx.putImageData(imgData, hx, hy);
+      return offCanvas;
+    }
+
+    function connectToHost(hostId) {
+      if (!guestPeer || guestPeer.destroyed) return;
+      hostConn = guestPeer.connect(hostId, { reliable: true });
+
+      hostConn.on("open", () => {
+        document.getElementById("guest-conn-status").innerHTML = "🟢 Conectado ao telão! Pronto para enviar.";
+        document.getElementById("guest-conn-status").style.color = "#4ade80";
+      });
+
+      hostConn.on("data", (msg) => {
+        if (msg && msg.type === "ACK") {
+          const btn = document.getElementById("btn-send-photo");
+          btn.disabled = false;
+          btn.innerText = "🚀 Enviar Outra Foto";
+          document.getElementById("guest-feedback").innerText = "✅ Foto enviada! Olhe para o telão!";
+          document.getElementById("guest-feedback").style.color = "#4ade80";
+        }
+      });
+
+      hostConn.on("close", () => {
+        document.getElementById("guest-conn-status").innerHTML = "🟡 Reconectando ao telão...";
+        document.getElementById("guest-conn-status").style.color = "#facc15";
+        setTimeout(() => connectToHost(hostId), 2000);
+      });
+    }
+
+    function initGuestMode(hostId) {
+      FRAMES_CONFIG.forEach((f, idx) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.src = f.src;
+        img.onload = () => {
+          processedFrames[idx] = createCutoutFrame(img, idx);
+          if (userRawImage) composeGuestImage();
+        };
+      });
+
+      setupCanvasDrag();
+
+      guestPeer = new Peer(PEER_CONFIG);
+      guestPeer.on("open", () => connectToHost(hostId));
+      guestPeer.on("disconnected", () => guestPeer.reconnect());
+      guestPeer.on("error", () => {
+        document.getElementById("guest-conn-status").innerText = "🔴 Erro de rede. Verifique sua internet ou escaneie novamente.";
+        document.getElementById("guest-conn-status").style.color = "#f87171";
+      });
+    }
+
+    function selectFrame(idx) {
+      selectedFrameIndex = idx;
+      document.querySelectorAll(".frame-option").forEach((el, i) => {
+        el.classList.toggle("selected", i === idx);
+      });
+      photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
+      if (userRawImage) composeGuestImage();
+    }
+
+    function handleGuestPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          userRawImage = img;
+          photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
+          document.getElementById("guest-preview-wrap").style.display = "block";
+          document.getElementById("btn-send-photo").disabled = false;
+          document.getElementById("guest-feedback").innerText = "";
+          composeGuestImage();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetPhoto() {
+      photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
+      composeGuestImage();
+    }
+
+    function adjustPhoto(dnx, dny, dzoom) {
+      photoTransform.zoom = Math.max(1.0, Math.min(4.0, +(photoTransform.zoom + dzoom).toFixed(2)));
+      photoTransform.nx = Math.max(-1.5, Math.min(1.5, +(photoTransform.nx + dnx).toFixed(2)));
+      photoTransform.ny = Math.max(-1.5, Math.min(1.5, +(photoTransform.ny + dny).toFixed(2)));
+      composeGuestImage();
+    }
+
+    function getTouchDistance(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
+
+    function getTouchCenter(touches) {
+      return {
+        x: (touches[0].clientX + touches[1].clientX) / 2,
+        y: (touches[0].clientY + touches[1].clientY) / 2
+      };
+    }
+
+    function setupCanvasDrag() {
+      const canvas = document.getElementById("guest-canvas");
+      let pinchStartDist = 0;
+      let pinchStartZoom = 1.0;
+      let lastCenter = null;
+
+      const getCanvasScale = () => {
+        const rect = canvas.getBoundingClientRect();
+        const frameCfg = FRAMES_CONFIG[selectedFrameIndex];
+        const hw = Math.max(1, frameCfg.hole.w * rect.width);
+        const hh = Math.max(1, frameCfg.hole.h * rect.height);
+        return { rect, hw, hh };
+      };
+
+      canvas.addEventListener("touchstart", (e) => {
+        if (!userRawImage) return;
+        e.preventDefault();
+
+        if (e.touches.length === 1) {
+          isDragging = true;
+          pinchStartDist = 0;
+          lastPointer = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        } else if (e.touches.length >= 2) {
+          isDragging = false;
+          pinchStartDist = getTouchDistance(e.touches);
+          pinchStartZoom = photoTransform.zoom;
+          lastCenter = getTouchCenter(e.touches);
+        }
+      }, { passive: false });
+
+      canvas.addEventListener("touchmove", (e) => {
+        if (!userRawImage) return;
+        e.preventDefault();
+
+        const { hw, hh } = getCanvasScale();
+
+        if (e.touches.length === 1 && isDragging) {
+          const cx = e.touches[0].clientX;
+          const cy = e.touches[0].clientY;
+          const dx = cx - lastPointer.x;
+          const dy = cy - lastPointer.y;
+          lastPointer = { x: cx, y: cy };
+
+          photoTransform.nx = Math.max(-1.5, Math.min(1.5, photoTransform.nx + (dx / hw) * 1.8));
+          photoTransform.ny = Math.max(-1.5, Math.min(1.5, photoTransform.ny + (dy / hh) * 1.8));
+          composeGuestImage();
+        } else if (e.touches.length >= 2) {
+          const dist = getTouchDistance(e.touches);
+          const center = getTouchCenter(e.touches);
+
+          if (pinchStartDist > 0) {
+            const scaleFactor = dist / pinchStartDist;
+            photoTransform.zoom = Math.max(1.0, Math.min(4.0, pinchStartZoom * scaleFactor));
+          }
+
+          if (lastCenter) {
+            const dx = center.x - lastCenter.x;
+            const dy = center.y - lastCenter.y;
+            photoTransform.nx = Math.max(-1.5, Math.min(1.5, photoTransform.nx + (dx / hw) * 1.8));
+            photoTransform.ny = Math.max(-1.5, Math.min(1.5, photoTransform.ny + (dy / hh) * 1.8));
+          }
+
+          lastCenter = center;
+          composeGuestImage();
+        }
+      }, { passive: false });
+
+      canvas.addEventListener("touchend", (e) => {
+        if (e.touches.length === 0) {
+          isDragging = false;
+          pinchStartDist = 0;
+          lastCenter = null;
+        } else if (e.touches.length === 1) {
+          pinchStartDist = 0;
+          lastCenter = null;
+          isDragging = true;
+          lastPointer = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+      }, { passive: false });
+
+      canvas.addEventListener("mousedown", (e) => {
+        if (!userRawImage) return;
+        isDragging = true;
+        lastPointer = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!isDragging || !userRawImage) return;
+        const { hw, hh } = getCanvasScale();
+        const dx = e.clientX - lastPointer.x;
+        const dy = e.clientY - lastPointer.y;
+        lastPointer = { x: e.clientX, y: e.clientY };
+
+        photoTransform.nx = Math.max(-1.5, Math.min(1.5, photoTransform.nx + (dx / hw) * 1.8));
+        photoTransform.ny = Math.max(-1.5, Math.min(1.5, photoTransform.ny + (dy / hh) * 1.8));
+        composeGuestImage();
+      });
+
+      window.addEventListener("mouseup", () => {
+        isDragging = false;
+      });
+    }
+
+    function composeGuestImage() {
+      const canvas = document.getElementById("guest-canvas");
+      const ctx = canvas.getContext("2d");
+      const frameCfg = FRAMES_CONFIG[selectedFrameIndex];
+      const frameCanvas = processedFrames[selectedFrameIndex];
+      const dims = frameDimensions[selectedFrameIndex] || { W: 900, H: 1200 };
+
+      canvas.width = dims.W;
+      canvas.height = dims.H;
+
+      ctx.clearRect(0, 0, dims.W, dims.H);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, dims.W, dims.H);
+
+      const hx = frameCfg.hole.x * dims.W;
+      const hy = frameCfg.hole.y * dims.H;
+      const hw = frameCfg.hole.w * dims.W;
+      const hh = frameCfg.hole.h * dims.H;
+      const hr = frameCfg.hole.r || 24;
+
+      if (userRawImage) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(hx, hy, hw, hh, hr);
+        ctx.clip();
+
+        const imgRatio = userRawImage.width / userRawImage.height;
+        const holeRatio = hw / hh;
+        let baseW, baseH;
+
+        if (imgRatio > holeRatio) {
+          baseH = hh;
+          baseW = baseH * imgRatio;
+        } else {
+          baseW = hw;
+          baseH = baseW / imgRatio;
+        }
+
+        const drawW = baseW * photoTransform.zoom;
+        const drawH = baseH * photoTransform.zoom;
+
+        const rangeX = Math.max(hw * 0.45, (drawW - hw) / 2);
+        const rangeY = Math.max(hh * 0.45, (drawH - hh) / 2);
+
+        const drawX = hx + (hw - drawW) / 2 + photoTransform.nx * rangeX;
+        const drawY = hy + (hh - drawH) / 2 + photoTransform.ny * rangeY;
+
+        ctx.drawImage(userRawImage, drawX, drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      if (frameCanvas) {
+        ctx.drawImage(frameCanvas, 0, 0, dims.W, dims.H);
+      }
+    }
+
+    function sendPhotoToTV() {
+      if (!hostConn || !hostConn.open) {
+        connectToHost(hostPeerIdFromUrl);
+        alert("Restabelecendo conexão com o telão... Aguarde 2 segundos e toque em Enviar novamente.");
+        return;
+      }
+      const canvas = document.getElementById("guest-canvas");
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+
+      const btn = document.getElementById("btn-send-photo");
+      btn.disabled = true;
+      btn.innerText = "⏳ Enviando para o telão...";
+
+      hostConn.send({
+        type: "NEW_PHOTO",
+        dataUrl: dataUrl
+      });
+    }
+
+    /* =====================================================================
+       PAINEL DO ADMINISTRADOR
+       ===================================================================== */
+    function openAdminAuth() {
+      const typed = prompt("Digite a senha do administrador:");
+      if (typed === null) return;
+      if (typed === settings.password) {
+        refreshAdminGallery();
+        document.getElementById("admin-modal").style.display = "flex";
+      } else {
+        alert("Senha incorreta!");
+      }
+    }
+
+    function closeAdmin() {
+      document.getElementById("admin-modal").style.display = "none";
+    }
+
+    function applySettingsToUI() {
+      document.getElementById("cfg-duration").value = settings.duration;
+      document.getElementById("cfg-transition").value = settings.transition;
+      document.getElementById("cfg-order").value = settings.order;
+      document.getElementById("cfg-password").value = settings.password;
+    }
+
+    function saveSettings() {
+      settings.duration = Math.max(2, parseInt(document.getElementById("cfg-duration").value) || 5);
+      settings.transition = document.getElementById("cfg-transition").value;
+      settings.order = document.getElementById("cfg-order").value;
+      settings.password = document.getElementById("cfg-password").value || "arthur2026";
+      localStorage.setItem("festa_settings", JSON.stringify(settings));
+      startSlideshow();
+    }
+
+    function refreshAdminGallery() {
+      const container = document.getElementById("admin-photos-list");
+      const countEl = document.getElementById("photo-count");
+      countEl.innerText = photos.length;
+      container.innerHTML = "";
+
+      const ordered = getOrderedPhotos();
+      ordered.forEach((p) => {
+        const card = document.createElement("div");
+        card.className = "admin-photo-card";
+        card.innerHTML = `
+          <img src="${p.dataUrl}" alt="Foto">
+          <div class="admin-photo-btns">
+            <button class="btn-mini btn-wpp" onclick="shareWhatsApp('${p.id}')">WhatsApp</button>
+            <button class="btn-mini btn-del" onclick="removePhoto('${p.id}')">Excluir</button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    async function removePhoto(id) {
+      if (!confirm("Remover esta foto do telão?")) return;
+      photos = photos.filter(p => p.id !== id);
+      await dbDeletePhoto(id);
+      refreshAdminGallery();
+      renderCurrentSlide(true);
+    }
+
+    async function clearAllPhotos() {
+      if (!confirm("Tem certeza que deseja apagar TODAS as fotos da festa?")) return;
+      photos = [];
+      await dbClearPhotos();
+      refreshAdminGallery();
+      renderCurrentSlide(true);
+    }
+
+    async function shareWhatsApp(id) {
+      const photo = photos.find(p => p.id === id);
+      if (!photo) return;
+
+      try {
+        const res = await fetch(photo.dataUrl);
+        const blob = await res.blob();
+        const file = new File([blob], "lembranca-aniversario-arthur.jpg", { type: "image/jpeg" });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: "Aniversário do Arthur",
+            text: "Olha sua foto no telão do Aniversário do Arthur! 🎉⚽"
+          });
+        } else {
+          const a = document.createElement("a");
+          a.href = photo.dataUrl;
+          a.download = "lembranca-arthur.jpg";
+          a.click();
+          const msg = encodeURIComponent("Olha sua foto no telão do Aniversário do Arthur! 🎉⚽");
+          window.open(`https://wa.me/?text=${msg}`, "_blank");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function exportSlideshowVideo() {
+      const ordered = getOrderedPhotos();
+      if (ordered.length === 0) {
+        alert("Não há fotos no slide para gerar o vídeo!");
+        return;
+      }
+
+      const statusBox = document.getElementById("export-status");
+      statusBox.style.display = "block";
+      statusBox.innerText = "🎬 Preparando renderização do vídeo... Não feche esta janela.";
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 1280;
+      canvas.height = 720;
+      const ctx = canvas.getContext("2d");
+
+      const loadedImgs = await Promise.all(ordered.map(p => new Promise(res => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.src = p.dataUrl;
+      })));
+
+      const mimeTypes = [
+        "video/mp4;codecs=avc1",
+        "video/mp4",
+        "video/webm;codecs=vp9",
+        "video/webm"
+      ];
+      const chosenMime = mimeTypes.find(m => MediaRecorder.isTypeSupported(m)) || "";
+      const ext = chosenMime.includes("mp4") ? "mp4" : "webm";
+
+      const stream = canvas.captureStream(30);
+      const recorder = new MediaRecorder(stream, chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 5000000 } : {});
+      const chunks = [];
+
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: chosenMime || "video/webm" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `retrospectiva-aniversario-arthur.${ext}`;
+        a.click();
+        statusBox.innerText = `✅ Vídeo gerado e baixado com sucesso (.${ext})!`;
+      };
+
+      recorder.start();
+
+      const secondsPerPhoto = 2.5;
+      const fps = 30;
+      const framesPerPhoto = Math.round(secondsPerPhoto * fps);
+
+      for (let i = 0; i < loadedImgs.length; i++) {
+        const img = loadedImgs[i];
+        statusBox.innerText = `🎬 Renderizando foto ${i + 1} de ${loadedImgs.length}...`;
+
+        for (let f = 0; f < framesPerPhoto; f++) {
+          ctx.fillStyle = "#09090b";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          const progress = f / framesPerPhoto;
+          const zoom = 1 + progress * 0.06;
+
+          const scale = Math.min(canvas.width / img.width, canvas.height / img.height) * 0.92 * zoom;
+          const w = img.width * scale;
+          const h = img.height * scale;
+          const x = (canvas.width - w) / 2;
+          const y = (canvas.height - h) / 2;
+
+          ctx.drawImage(img, x, y, w, h);
+
+          await new Promise(r => setTimeout(r, 1000 / fps));
+        }
+      }
+
+      recorder.stop();
+    }
+  </script>
+</body>
+</html>

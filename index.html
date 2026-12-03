@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Aniversário do Arthur - Telão Interativo</title>
 
-  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800;900&display=swap" rel="stylesheet">
 
@@ -207,6 +208,32 @@
       background: rgba(225, 29, 72, 0.15); border: 1px solid var(--primary);
       font-size: 0.85rem; font-weight: 700; text-align: center;
     }
+
+    .slide-name {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: rgba(9,9,11,0.85); color: #fff; padding: 10px 22px;
+      border-radius: 999px; font-weight: 800; font-size: 1rem; z-index: 5;
+      border: 1px solid rgba(255,255,255,0.2); white-space: nowrap; max-width: 90vw;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    #firebase-warning {
+      display: none; position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 90; background: #b91c1c; color: #fff; padding: 12px 20px;
+      border-radius: 12px; font-weight: 800; font-size: 0.9rem; text-align: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5); max-width: 92vw;
+    }
+    .guest-name-input {
+      width: 100%; padding: 14px; border-radius: 12px; background: #09090b;
+      border: 1px solid #3f3f46; color: #fff; font-weight: 700; font-size: 1rem;
+    }
+    .status-badge {
+      display: inline-block; font-size: 0.7rem; font-weight: 800; padding: 3px 8px;
+      border-radius: 999px; color: #fff; width: fit-content;
+    }
+    .status-badge.ok { background: #16a34a; }
+    .status-badge.off { background: #71717a; }
+    .btn-approve { background: #16a34a; }
+    .btn-hide { background: #71717a; }
   </style>
 </head>
 <body>
@@ -215,6 +242,7 @@
   <div id="screen-tv">
     <button id="btn-open-admin" onclick="openAdminAuth()">⚙️ Admin</button>
     <div id="toast-new-photo">📸 Nova foto adicionada ao telão!</div>
+    <div id="firebase-warning"></div>
 
     <div id="slide-stage">
       <div id="empty-state">
@@ -252,7 +280,13 @@
       </div>
 
       <div class="card">
-        <span class="step-title">2. Sua Foto</span>
+        <div class="card">
+        <span class="step-title">2. Seu Nome</span>
+        <input type="text" id="guest-name" class="guest-name-input" maxlength="40" placeholder="Ex.: Maria" autocomplete="name">
+      </div>
+
+      <div class="card">
+        <span class="step-title">3. Sua Foto</span>
         <div class="photo-actions">
           <button class="btn btn-primary" onclick="document.getElementById('input-camera').click()">
             📷 Tirar Foto
@@ -338,793 +372,890 @@
   </div>
 
   <script>
-    const PEER_CONFIG = {
-      debug: 1,
-      config: {
-        iceServers: [
-          { urls: "stun:stun.l.google.com:19302" },
-          { urls: "stun:stun1.l.google.com:19302" },
-          { urls: "stun:stun.relay.metered.ca:80" },
-          {
-            urls: "turn:global.relay.metered.ca:80",
-            username: "e8dd65b92f6dde431c1330b7",
-            credential: "uWdWNmkhvyqTEAcO"
-          },
-          {
-            urls: "turn:global.relay.metered.ca:443?transport=tcp",
-            username: "e8dd65b92f6dde431c1330b7",
-            credential: "uWdWNmkhvyqTEAcO"
-          }
-        ]
-      }
-    };
+/* =====================================================================
+   ANIVERSÁRIO DO ARTHUR — TELÃO INTERATIVO (versão Firebase)
+   Transporte: Firebase Realtime Database (projeto golagolwl).
+   QR Code FIXO — nunca gera ID aleatório, nunca muda ao recarregar.
+   Sem conexão P2P direta, sem IndexedDB, sem localStorage/BroadcastChannel como
+   transporte. O localStorage continua guardando SÓ as configurações
+   do administrador neste aparelho, como no original.
+   ===================================================================== */
 
-    /* =====================================================================
-       CONFIGURAÇÃO DAS MOLDURAS (Área interna onde a foto aparece)
-       ===================================================================== */
-    const FRAMES_CONFIG = [
-      {
-        name: "Moldura 1",
-        src: "moldura1.jpg",
-        hole: { x: 0.235, y: 0.150, w: 0.545, h: 0.540, r: 28 }
-      },
-      {
-        name: "Moldura 2",
-        src: "moldura2.jpg",
-        hole: { x: 0.225, y: 0.270, w: 0.700, h: 0.530, r: 28 }
-      }
-    ];
+const firebaseConfig = {
+  apiKey: "AIzaSyBgg_bW_Q6Zq2sK_-iWS4LNRqhFEPX-KHQ",
+  authDomain: "golagolwl.firebaseapp.com",
+  databaseURL: "https://golagolwl-default-rtdb.firebaseio.com",
+  projectId: "golagolwl",
+  storageBucket: "golagolwl.firebasestorage.app",
+  messagingSenderId: "451164616996",
+  appId: "1:451164616996:web:8c1b6bd3edfbe03f885bb1"
+};
 
-    let db;
-    const DB_NAME = "FestaArthurDB";
-    const STORE_NAME = "photos";
+/* URL fixa do convidado — é ESTA que vai no QR impresso. */
+const GUEST_URL = "https://thewl91.github.io/niver_arthur_fla/?enviar=1";
+const DB_PATH = "niver-arthur/fotos";
+const CONFIG_PATH = "niver-arthur/config";
 
-    function initDB() {
-      return new Promise((resolve) => {
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = (e) => {
-          db = e.target.result;
-          if (!db.objectStoreNames.contains(STORE_NAME)) {
-            db.createObjectStore(STORE_NAME, { keyPath: "id" });
-          }
-        };
-        req.onsuccess = (e) => { db = e.target.result; resolve(); };
-      });
+/* =====================================================================
+   CONFIGURAÇÃO DAS MOLDURAS (Área interna onde a foto aparece)
+   ===================================================================== */
+const FRAMES_CONFIG = [
+  {
+    name: "Moldura 1",
+    src: "moldura1.jpg",
+    hole: { x: 0.235, y: 0.150, w: 0.545, h: 0.540, r: 28 }
+  },
+  {
+    name: "Moldura 2",
+    src: "moldura2.jpg",
+    hole: { x: 0.225, y: 0.270, w: 0.700, h: 0.530, r: 28 }
+  }
+];
+
+const urlParams = new URLSearchParams(window.location.search);
+/* Modo convidado: ?enviar=1 (URL do QR fixo). ?sala=... é aceito só como
+   compatibilidade com QRs antigos impressos antes da mudança. */
+const isGuestMode = urlParams.get("enviar") === "1" || Boolean(urlParams.get("sala"));
+
+let photos = []; /* { id, nome, moldura, imagem, criadoEm, status } */
+let currentSlideIndex = 0;
+let slideTimer = null;
+let settings = JSON.parse(localStorage.getItem("festa_settings")) || {
+  duration: 5,
+  transition: "fade",
+  order: "newest",
+  password: "arthur2026"
+};
+
+let firebaseReady = false;
+let firebaseConnected = false;
+let db = null;
+let fotosRef = null;
+let initialLoadDone = false;
+const seenPhotoIds = new Set();
+
+window.addEventListener("DOMContentLoaded", () => {
+  if (isGuestMode) {
+    document.getElementById("screen-tv").style.display = "none";
+    document.getElementById("screen-guest").style.display = "block";
+    initGuestMode();
+  } else {
+    renderFixedQRCode();
+    initTVMode();
+    startSlideshow();
+  }
+});
+
+/* =====================================================================
+   FIREBASE — inicialização e estado da conexão
+   ===================================================================== */
+function initFirebase() {
+  try {
+    if (typeof firebase === "undefined" || !firebase.initializeApp) {
+      throw new Error("SDK do Firebase não carregou");
     }
-
-    function dbSavePhoto(photoObj) {
-      return new Promise((resolve) => {
-        const tx = db.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).put(photoObj);
-        tx.oncomplete = resolve;
-      });
+    if (!firebase.apps || firebase.apps.length === 0) {
+      firebase.initializeApp(firebaseConfig);
     }
+    db = firebase.database();
+    fotosRef = db.ref(DB_PATH);
+    firebaseReady = true;
 
-    function dbGetAllPhotos() {
-      return new Promise((resolve) => {
-        const tx = db.transaction(STORE_NAME, "readonly");
-        const req = tx.objectStore(STORE_NAME).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-      });
-    }
+    db.ref(".info/connected").on("value", (snap) => {
+      firebaseConnected = snap.val() === true;
+      updateConnectionUI();
+    });
+    return true;
+  } catch (err) {
+    console.error("Firebase não iniciou:", err);
+    firebaseReady = false;
+    firebaseConnected = false;
+    updateConnectionUI();
+    return false;
+  }
+}
 
-    function dbDeletePhoto(id) {
-      return new Promise((resolve) => {
-        const tx = db.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).delete(id);
-        tx.oncomplete = resolve;
-      });
-    }
-
-    function dbClearPhotos() {
-      return new Promise((resolve) => {
-        const tx = db.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).clear();
-        tx.oncomplete = resolve;
-      });
-    }
-
-    const urlParams = new URLSearchParams(window.location.search);
-    const hostPeerIdFromUrl = urlParams.get("sala");
-    const isGuestMode = Boolean(hostPeerIdFromUrl);
-
-    let photos = [];
-    let currentSlideIndex = 0;
-    let slideTimer = null;
-    let settings = JSON.parse(localStorage.getItem("festa_settings")) || {
-      duration: 5,
-      transition: "fade",
-      order: "newest",
-      password: "arthur2026"
-    };
-
-    window.addEventListener("DOMContentLoaded", async () => {
-      if (isGuestMode) {
-        document.getElementById("screen-tv").style.display = "none";
-        document.getElementById("screen-guest").style.display = "block";
-        initGuestMode(hostPeerIdFromUrl);
+function updateConnectionUI() {
+  const dot = document.getElementById("connection-dot");
+  if (dot) {
+    dot.style.background = firebaseConnected ? "#22c55e" : (firebaseReady ? "#eab308" : "#ef4444");
+  }
+  const warn = document.getElementById("firebase-warning");
+  if (warn) {
+    const show = !firebaseReady || !firebaseConnected;
+    warn.style.display = show ? "block" : "none";
+    warn.textContent = !firebaseReady
+      ? "⚠️ Sem conexão com o banco de dados — as fotos não vão aparecer. Verifique a internet e recarregue a página."
+      : "⚠️ Conectando ao banco de dados... As fotos aparecem assim que a conexão voltar.";
+  }
+  if (isGuestMode) {
+    const st = document.getElementById("guest-conn-status");
+    if (st) {
+      if (firebaseConnected) {
+        st.innerHTML = "🟢 Conectado ao telão! Pronto para enviar.";
+        st.style.color = "#4ade80";
+      } else if (firebaseReady) {
+        st.innerHTML = "🟡 Conectando ao telão...";
+        st.style.color = "#facc15";
       } else {
-        await initDB();
-        photos = await dbGetAllPhotos();
-        applySettingsToUI();
-        initTVMode();
-        startSlideshow();
+        st.innerText = "🔴 Sem conexão com o banco. Verifique sua internet e recarregue a página.";
+        st.style.color = "#f87171";
+      }
+    }
+  }
+}
+
+/* =====================================================================
+   MODO TELÃO — QR fixo + escuta do banco em tempo real
+   ===================================================================== */
+function renderFixedQRCode() {
+  const box = document.getElementById("qrcode-box");
+  if (!box || typeof QRCode === "undefined") return;
+  box.innerHTML = "";
+  new QRCode(box, {
+    text: GUEST_URL,
+    width: 135,
+    height: 135,
+    colorDark: "#09090b",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.M
+  });
+}
+
+function initTVMode() {
+  applySettingsToUI();
+  updateConnectionUI();
+  if (!initFirebase()) return;
+
+  /* Config do telão (tempo/transição/ordem) sincronizada via Firebase.
+     A senha NÃO vai para o banco — continua só neste aparelho. */
+  db.ref(CONFIG_PATH).on("value", (snap) => {
+    const cfg = snap.val();
+    if (!cfg) return;
+    let changed = false;
+    ["duration", "transition", "order"].forEach((k) => {
+      if (cfg[k] !== undefined && cfg[k] !== settings[k]) {
+        settings[k] = cfg[k];
+        changed = true;
       }
     });
-
-    function initTVMode() {
-      let savedRoomId = localStorage.getItem("festa_room_id");
-      if (!savedRoomId) {
-        savedRoomId = "arthur-" + Math.random().toString(36).substring(2, 8);
-        localStorage.setItem("festa_room_id", savedRoomId);
-      }
-
-      const peer = new Peer(savedRoomId, PEER_CONFIG);
-      const dot = document.getElementById("connection-dot");
-
-      peer.on("open", (id) => {
-        dot.style.background = "#22c55e";
-        const baseUrl = window.location.origin + window.location.pathname;
-        const guestUrl = `${baseUrl}?sala=${encodeURIComponent(id)}`;
-
-        document.getElementById("qrcode-box").innerHTML = "";
-        new QRCode(document.getElementById("qrcode-box"), {
-          text: guestUrl,
-          width: 135,
-          height: 135,
-          colorDark: "#09090b",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.M
-        });
-      });
-
-      peer.on("connection", (conn) => {
-        conn.on("data", async (payload) => {
-          if (payload && payload.type === "NEW_PHOTO" && payload.dataUrl) {
-            const newPhoto = {
-              id: Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-              dataUrl: payload.dataUrl,
-              createdAt: Date.now()
-            };
-            photos.push(newPhoto);
-            await dbSavePhoto(newPhoto);
-
-            conn.send({ type: "ACK" });
-
-            showNewPhotoToast();
-            if (settings.order === "newest") {
-              currentSlideIndex = 0;
-            } else {
-              currentSlideIndex = photos.length - 1;
-            }
-            renderCurrentSlide(true);
-            refreshAdminGallery();
-          }
-        });
-      });
-
-      peer.on("disconnected", () => {
-        dot.style.background = "#eab308";
-        peer.reconnect();
-      });
-
-      peer.on("error", () => {
-        dot.style.background = "#ef4444";
-      });
-    }
-
-    function showNewPhotoToast() {
-      const toast = document.getElementById("toast-new-photo");
-      toast.classList.add("show");
-      setTimeout(() => toast.classList.remove("show"), 3500);
-    }
-
-    function getOrderedPhotos() {
-      const list = [...photos];
-      if (settings.order === "newest") {
-        return list.sort((a, b) => b.createdAt - a.createdAt);
-      } else if (settings.order === "random") {
-        return list.sort(() => Math.random() - 0.5);
-      }
-      return list.sort((a, b) => a.createdAt - b.createdAt);
-    }
-
-    function startSlideshow() {
-      if (slideTimer) clearInterval(slideTimer);
-      renderCurrentSlide(false);
-      slideTimer = setInterval(() => {
-        const ordered = getOrderedPhotos();
-        if (ordered.length > 1) {
-          currentSlideIndex = (currentSlideIndex + 1) % ordered.length;
-          renderCurrentSlide(false);
-        }
-      }, settings.duration * 1000);
-    }
-
-    function renderCurrentSlide(immediate) {
-      const stage = document.getElementById("slide-stage");
-      const empty = document.getElementById("empty-state");
-      const ordered = getOrderedPhotos();
-
-      if (ordered.length === 0) {
-        stage.innerHTML = "";
-        stage.appendChild(empty);
-        empty.style.display = "block";
-        return;
-      }
-
-      if (empty) empty.style.display = "none";
-      if (currentSlideIndex >= ordered.length) currentSlideIndex = 0;
-
-      const photo = ordered[currentSlideIndex];
-      const anim = settings.transition;
-
-      const oldImgs = stage.querySelectorAll(".slide-img");
-      oldImgs.forEach(img => {
-        img.className = `slide-img anim-${anim}-exit`;
-        setTimeout(() => img.remove(), 800);
-      });
-
-      const img = document.createElement("img");
-      img.src = photo.dataUrl;
-      img.className = immediate ? `slide-img anim-${anim}-active` : `slide-img anim-${anim}-enter`;
-      stage.appendChild(img);
-
-      if (!immediate) {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            img.className = `slide-img anim-${anim}-active`;
-          });
-        });
-      }
-    }
-
-    /* =====================================================================
-       MODO CONVIDADO: PROPORÇÃO ORIGINAL + RECORTE DO BRANCO + PINÇA/ARRASTE
-       ===================================================================== */
-    let guestPeer = null;
-    let hostConn = null;
-    let selectedFrameIndex = 0;
-    let processedFrames = [];
-    let frameDimensions = [];
-    let userRawImage = null;
-
-    let photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
-    let isDragging = false;
-    let lastPointer = { x: 0, y: 0 };
-
-    function createCutoutFrame(rawImg, frameIdx) {
-      const maxSide = 1200;
-      const ratio = rawImg.width / rawImg.height;
-      let W, H;
-
-      if (ratio >= 1) {
-        W = maxSide;
-        H = Math.round(maxSide / ratio);
-      } else {
-        H = maxSide;
-        W = Math.round(maxSide * ratio);
-      }
-
-      frameDimensions[frameIdx] = { W, H };
-
-      const offCanvas = document.createElement("canvas");
-      offCanvas.width = W;
-      offCanvas.height = H;
-      const ctx = offCanvas.getContext("2d");
-      ctx.drawImage(rawImg, 0, 0, W, H);
-
-      const hole = FRAMES_CONFIG[frameIdx].hole;
-      const hx = Math.round(hole.x * W);
-      const hy = Math.round(hole.y * H);
-      const hw = Math.round(hole.w * W);
-      const hh = Math.round(hole.h * H);
-
-      const imgData = ctx.getImageData(hx, hy, hw, hh);
-      const data = imgData.data;
-
-      const visited = new Uint8Array(hw * hh);
-      const queue = [];
-
-      let bestIdx = Math.floor(hh / 2) * hw + Math.floor(hw / 2);
-      let bestSum = -1;
-      for (let y = Math.floor(hh * 0.25); y < Math.floor(hh * 0.75); y += 4) {
-        for (let x = Math.floor(hw * 0.25); x < Math.floor(hw * 0.75); x += 4) {
-          const idx = y * hw + x;
-          const p4 = idx * 4;
-          const sum = data[p4] + data[p4 + 1] + data[p4 + 2];
-          if (sum > bestSum) {
-            bestSum = sum;
-            bestIdx = idx;
-          }
-        }
-      }
-
-      queue.push(bestIdx);
-      visited[bestIdx] = 1;
-
-      const isNearWhite = (pxIdx) => {
-        const i = pxIdx * 4;
-        return data[i] > 230 && data[i + 1] > 230 && data[i + 2] > 230;
-      };
-
-      let head = 0;
-      while (head < queue.length) {
-        const curr = queue[head++];
-        if (!isNearWhite(curr)) continue;
-
-        const p4 = curr * 4;
-        data[p4 + 3] = 0;
-
-        const x = curr % hw;
-        const y = (curr - x) / hw;
-
-        if (x > 0 && !visited[curr - 1]) { visited[curr - 1] = 1; queue.push(curr - 1); }
-        if (x < hw - 1 && !visited[curr + 1]) { visited[curr + 1] = 1; queue.push(curr + 1); }
-        if (y > 0 && !visited[curr - hw]) { visited[curr - hw] = 1; queue.push(curr - hw); }
-        if (y < hh - 1 && !visited[curr + hw]) { visited[curr + hw] = 1; queue.push(curr + hw); }
-      }
-
-      ctx.putImageData(imgData, hx, hy);
-      return offCanvas;
-    }
-
-    function connectToHost(hostId) {
-      if (!guestPeer || guestPeer.destroyed) return;
-      hostConn = guestPeer.connect(hostId, { reliable: true });
-
-      hostConn.on("open", () => {
-        document.getElementById("guest-conn-status").innerHTML = "🟢 Conectado ao telão! Pronto para enviar.";
-        document.getElementById("guest-conn-status").style.color = "#4ade80";
-      });
-
-      hostConn.on("data", (msg) => {
-        if (msg && msg.type === "ACK") {
-          const btn = document.getElementById("btn-send-photo");
-          btn.disabled = false;
-          btn.innerText = "🚀 Enviar Outra Foto";
-          document.getElementById("guest-feedback").innerText = "✅ Foto enviada! Olhe para o telão!";
-          document.getElementById("guest-feedback").style.color = "#4ade80";
-        }
-      });
-
-      hostConn.on("close", () => {
-        document.getElementById("guest-conn-status").innerHTML = "🟡 Reconectando ao telão...";
-        document.getElementById("guest-conn-status").style.color = "#facc15";
-        setTimeout(() => connectToHost(hostId), 2000);
-      });
-    }
-
-    function initGuestMode(hostId) {
-      FRAMES_CONFIG.forEach((f, idx) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.src = f.src;
-        img.onload = () => {
-          processedFrames[idx] = createCutoutFrame(img, idx);
-          if (userRawImage) composeGuestImage();
-        };
-      });
-
-      setupCanvasDrag();
-
-      guestPeer = new Peer(PEER_CONFIG);
-      guestPeer.on("open", () => connectToHost(hostId));
-      guestPeer.on("disconnected", () => guestPeer.reconnect());
-      guestPeer.on("error", () => {
-        document.getElementById("guest-conn-status").innerText = "🔴 Erro de rede. Verifique sua internet ou escaneie novamente.";
-        document.getElementById("guest-conn-status").style.color = "#f87171";
-      });
-    }
-
-    function selectFrame(idx) {
-      selectedFrameIndex = idx;
-      document.querySelectorAll(".frame-option").forEach((el, i) => {
-        el.classList.toggle("selected", i === idx);
-      });
-      photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
-      if (userRawImage) composeGuestImage();
-    }
-
-    function handleGuestPhoto(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          userRawImage = img;
-          photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
-          document.getElementById("guest-preview-wrap").style.display = "block";
-          document.getElementById("btn-send-photo").disabled = false;
-          document.getElementById("guest-feedback").innerText = "";
-          composeGuestImage();
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function resetPhoto() {
-      photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
-      composeGuestImage();
-    }
-
-    function adjustPhoto(dnx, dny, dzoom) {
-      photoTransform.zoom = Math.max(1.0, Math.min(4.0, +(photoTransform.zoom + dzoom).toFixed(2)));
-      photoTransform.nx = Math.max(-1.5, Math.min(1.5, +(photoTransform.nx + dnx).toFixed(2)));
-      photoTransform.ny = Math.max(-1.5, Math.min(1.5, +(photoTransform.ny + dny).toFixed(2)));
-      composeGuestImage();
-    }
-
-    function getTouchDistance(touches) {
-      const dx = touches[0].clientX - touches[1].clientX;
-      const dy = touches[0].clientY - touches[1].clientY;
-      return Math.hypot(dx, dy);
-    }
-
-    function getTouchCenter(touches) {
-      return {
-        x: (touches[0].clientX + touches[1].clientX) / 2,
-        y: (touches[0].clientY + touches[1].clientY) / 2
-      };
-    }
-
-    function setupCanvasDrag() {
-      const canvas = document.getElementById("guest-canvas");
-      let pinchStartDist = 0;
-      let pinchStartZoom = 1.0;
-      let lastCenter = null;
-
-      const getCanvasScale = () => {
-        const rect = canvas.getBoundingClientRect();
-        const frameCfg = FRAMES_CONFIG[selectedFrameIndex];
-        const hw = Math.max(1, frameCfg.hole.w * rect.width);
-        const hh = Math.max(1, frameCfg.hole.h * rect.height);
-        return { rect, hw, hh };
-      };
-
-      canvas.addEventListener("touchstart", (e) => {
-        if (!userRawImage) return;
-        e.preventDefault();
-
-        if (e.touches.length === 1) {
-          isDragging = true;
-          pinchStartDist = 0;
-          lastPointer = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-        } else if (e.touches.length >= 2) {
-          isDragging = false;
-          pinchStartDist = getTouchDistance(e.touches);
-          pinchStartZoom = photoTransform.zoom;
-          lastCenter = getTouchCenter(e.touches);
-        }
-      }, { passive: false });
-
-      canvas.addEventListener("touchmove", (e) => {
-        if (!userRawImage) return;
-        e.preventDefault();
-
-        const { hw, hh } = getCanvasScale();
-
-        if (e.touches.length === 1 && isDragging) {
-          const cx = e.touches[0].clientX;
-          const cy = e.touches[0].clientY;
-          const dx = cx - lastPointer.x;
-          const dy = cy - lastPointer.y;
-          lastPointer = { x: cx, y: cy };
-
-          photoTransform.nx = Math.max(-1.5, Math.min(1.5, photoTransform.nx + (dx / hw) * 1.8));
-          photoTransform.ny = Math.max(-1.5, Math.min(1.5, photoTransform.ny + (dy / hh) * 1.8));
-          composeGuestImage();
-        } else if (e.touches.length >= 2) {
-          const dist = getTouchDistance(e.touches);
-          const center = getTouchCenter(e.touches);
-
-          if (pinchStartDist > 0) {
-            const scaleFactor = dist / pinchStartDist;
-            photoTransform.zoom = Math.max(1.0, Math.min(4.0, pinchStartZoom * scaleFactor));
-          }
-
-          if (lastCenter) {
-            const dx = center.x - lastCenter.x;
-            const dy = center.y - lastCenter.y;
-            photoTransform.nx = Math.max(-1.5, Math.min(1.5, photoTransform.nx + (dx / hw) * 1.8));
-            photoTransform.ny = Math.max(-1.5, Math.min(1.5, photoTransform.ny + (dy / hh) * 1.8));
-          }
-
-          lastCenter = center;
-          composeGuestImage();
-        }
-      }, { passive: false });
-
-      canvas.addEventListener("touchend", (e) => {
-        if (e.touches.length === 0) {
-          isDragging = false;
-          pinchStartDist = 0;
-          lastCenter = null;
-        } else if (e.touches.length === 1) {
-          pinchStartDist = 0;
-          lastCenter = null;
-          isDragging = true;
-          lastPointer = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-        }
-      }, { passive: false });
-
-      canvas.addEventListener("mousedown", (e) => {
-        if (!userRawImage) return;
-        isDragging = true;
-        lastPointer = { x: e.clientX, y: e.clientY };
-      });
-
-      window.addEventListener("mousemove", (e) => {
-        if (!isDragging || !userRawImage) return;
-        const { hw, hh } = getCanvasScale();
-        const dx = e.clientX - lastPointer.x;
-        const dy = e.clientY - lastPointer.y;
-        lastPointer = { x: e.clientX, y: e.clientY };
-
-        photoTransform.nx = Math.max(-1.5, Math.min(1.5, photoTransform.nx + (dx / hw) * 1.8));
-        photoTransform.ny = Math.max(-1.5, Math.min(1.5, photoTransform.ny + (dy / hh) * 1.8));
-        composeGuestImage();
-      });
-
-      window.addEventListener("mouseup", () => {
-        isDragging = false;
-      });
-    }
-
-    function composeGuestImage() {
-      const canvas = document.getElementById("guest-canvas");
-      const ctx = canvas.getContext("2d");
-      const frameCfg = FRAMES_CONFIG[selectedFrameIndex];
-      const frameCanvas = processedFrames[selectedFrameIndex];
-      const dims = frameDimensions[selectedFrameIndex] || { W: 900, H: 1200 };
-
-      canvas.width = dims.W;
-      canvas.height = dims.H;
-
-      ctx.clearRect(0, 0, dims.W, dims.H);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, dims.W, dims.H);
-
-      const hx = frameCfg.hole.x * dims.W;
-      const hy = frameCfg.hole.y * dims.H;
-      const hw = frameCfg.hole.w * dims.W;
-      const hh = frameCfg.hole.h * dims.H;
-      const hr = frameCfg.hole.r || 24;
-
-      if (userRawImage) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(hx, hy, hw, hh, hr);
-        ctx.clip();
-
-        const imgRatio = userRawImage.width / userRawImage.height;
-        const holeRatio = hw / hh;
-        let baseW, baseH;
-
-        if (imgRatio > holeRatio) {
-          baseH = hh;
-          baseW = baseH * imgRatio;
-        } else {
-          baseW = hw;
-          baseH = baseW / imgRatio;
-        }
-
-        const drawW = baseW * photoTransform.zoom;
-        const drawH = baseH * photoTransform.zoom;
-
-        const rangeX = Math.max(hw * 0.45, (drawW - hw) / 2);
-        const rangeY = Math.max(hh * 0.45, (drawH - hh) / 2);
-
-        const drawX = hx + (hw - drawW) / 2 + photoTransform.nx * rangeX;
-        const drawY = hy + (hh - drawH) / 2 + photoTransform.ny * rangeY;
-
-        ctx.drawImage(userRawImage, drawX, drawY, drawW, drawH);
-        ctx.restore();
-      }
-
-      if (frameCanvas) {
-        ctx.drawImage(frameCanvas, 0, 0, dims.W, dims.H);
-      }
-    }
-
-    function sendPhotoToTV() {
-      if (!hostConn || !hostConn.open) {
-        connectToHost(hostPeerIdFromUrl);
-        alert("Restabelecendo conexão com o telão... Aguarde 2 segundos e toque em Enviar novamente.");
-        return;
-      }
-      const canvas = document.getElementById("guest-canvas");
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-
-      const btn = document.getElementById("btn-send-photo");
-      btn.disabled = true;
-      btn.innerText = "⏳ Enviando para o telão...";
-
-      hostConn.send({
-        type: "NEW_PHOTO",
-        dataUrl: dataUrl
-      });
-    }
-
-    /* =====================================================================
-       PAINEL DO ADMINISTRADOR
-       ===================================================================== */
-    function openAdminAuth() {
-      const typed = prompt("Digite a senha do administrador:");
-      if (typed === null) return;
-      if (typed === settings.password) {
-        refreshAdminGallery();
-        document.getElementById("admin-modal").style.display = "flex";
-      } else {
-        alert("Senha incorreta!");
-      }
-    }
-
-    function closeAdmin() {
-      document.getElementById("admin-modal").style.display = "none";
-    }
-
-    function applySettingsToUI() {
-      document.getElementById("cfg-duration").value = settings.duration;
-      document.getElementById("cfg-transition").value = settings.transition;
-      document.getElementById("cfg-order").value = settings.order;
-      document.getElementById("cfg-password").value = settings.password;
-    }
-
-    function saveSettings() {
-      settings.duration = Math.max(2, parseInt(document.getElementById("cfg-duration").value) || 5);
-      settings.transition = document.getElementById("cfg-transition").value;
-      settings.order = document.getElementById("cfg-order").value;
-      settings.password = document.getElementById("cfg-password").value || "arthur2026";
+    if (changed) {
       localStorage.setItem("festa_settings", JSON.stringify(settings));
+      applySettingsToUI();
       startSlideshow();
     }
+  });
 
-    function refreshAdminGallery() {
-      const container = document.getElementById("admin-photos-list");
-      const countEl = document.getElementById("photo-count");
-      countEl.innerText = photos.length;
-      container.innerHTML = "";
-
-      const ordered = getOrderedPhotos();
-      ordered.forEach((p) => {
-        const card = document.createElement("div");
-        card.className = "admin-photo-card";
-        card.innerHTML = `
-          <img src="${p.dataUrl}" alt="Foto">
-          <div class="admin-photo-btns">
-            <button class="btn-mini btn-wpp" onclick="shareWhatsApp('${p.id}')">WhatsApp</button>
-            <button class="btn-mini btn-del" onclick="removePhoto('${p.id}')">Excluir</button>
-          </div>
-        `;
-        container.appendChild(card);
-      });
+  /* Foto nova entra na fila sozinha, sem recarregar. */
+  fotosRef.on("child_added", (snap) => {
+    if (initialLoadDone && !seenPhotoIds.has(snap.key)) {
+      seenPhotoIds.add(snap.key);
+      showNewPhotoToast();
     }
+  });
 
-    async function removePhoto(id) {
-      if (!confirm("Remover esta foto do telão?")) return;
-      photos = photos.filter(p => p.id !== id);
-      await dbDeletePhoto(id);
-      refreshAdminGallery();
-      renderCurrentSlide(true);
-    }
-
-    async function clearAllPhotos() {
-      if (!confirm("Tem certeza que deseja apagar TODAS as fotos da festa?")) return;
-      photos = [];
-      await dbClearPhotos();
-      refreshAdminGallery();
-      renderCurrentSlide(true);
-    }
-
-    async function shareWhatsApp(id) {
-      const photo = photos.find(p => p.id === id);
-      if (!photo) return;
-
-      try {
-        const res = await fetch(photo.dataUrl);
-        const blob = await res.blob();
-        const file = new File([blob], "lembranca-aniversario-arthur.jpg", { type: "image/jpeg" });
-
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: "Aniversário do Arthur",
-            text: "Olha sua foto no telão do Aniversário do Arthur! 🎉⚽"
-          });
-        } else {
-          const a = document.createElement("a");
-          a.href = photo.dataUrl;
-          a.download = "lembranca-arthur.jpg";
-          a.click();
-          const msg = encodeURIComponent("Olha sua foto no telão do Aniversário do Arthur! 🎉⚽");
-          window.open(`https://wa.me/?text=${msg}`, "_blank");
-        }
-      } catch (err) {
-        console.error(err);
-      }
-    }
-
-    async function exportSlideshowVideo() {
-      const ordered = getOrderedPhotos();
-      if (ordered.length === 0) {
-        alert("Não há fotos no slide para gerar o vídeo!");
-        return;
-      }
-
-      const statusBox = document.getElementById("export-status");
-      statusBox.style.display = "block";
-      statusBox.innerText = "🎬 Preparando renderização do vídeo... Não feche esta janela.";
-
-      const canvas = document.createElement("canvas");
-      canvas.width = 1280;
-      canvas.height = 720;
-      const ctx = canvas.getContext("2d");
-
-      const loadedImgs = await Promise.all(ordered.map(p => new Promise(res => {
-        const im = new Image();
-        im.onload = () => res(im);
-        im.src = p.dataUrl;
-      })));
-
-      const mimeTypes = [
-        "video/mp4;codecs=avc1",
-        "video/mp4",
-        "video/webm;codecs=vp9",
-        "video/webm"
-      ];
-      const chosenMime = mimeTypes.find(m => MediaRecorder.isTypeSupported(m)) || "";
-      const ext = chosenMime.includes("mp4") ? "mp4" : "webm";
-
-      const stream = canvas.captureStream(30);
-      const recorder = new MediaRecorder(stream, chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 5000000 } : {});
-      const chunks = [];
-
-      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-      recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: chosenMime || "video/webm" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `retrospectiva-aniversario-arthur.${ext}`;
-        a.click();
-        statusBox.innerText = `✅ Vídeo gerado e baixado com sucesso (.${ext})!`;
+  fotosRef.on("value", (snap) => {
+    const val = snap.val() || {};
+    photos = Object.keys(val).map((key) => {
+      const p = val[key] || {};
+      return {
+        id: key,
+        nome: p.nome || "",
+        moldura: (p.moldura === 0 || p.moldura === 1) ? p.moldura : 0,
+        imagem: p.imagem || "",
+        criadoEm: p.criadoEm || 0,
+        status: p.status || "aprovada"
       };
+    }).filter((p) => p.imagem);
+    photos.forEach((p) => seenPhotoIds.add(p.id));
+    if (currentSlideIndex >= photos.length) currentSlideIndex = 0;
+    initialLoadDone = true;
+    renderCurrentSlide(false);
+    refreshAdminGallery();
+  });
+}
 
-      recorder.start();
+function showNewPhotoToast() {
+  const toast = document.getElementById("toast-new-photo");
+  if (!toast) return;
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 3500);
+}
 
-      const secondsPerPhoto = 2.5;
-      const fps = 30;
-      const framesPerPhoto = Math.round(secondsPerPhoto * fps);
+function getOrderedPhotos() {
+  const list = photos.filter((p) => p.status === "aprovada");
+  if (settings.order === "newest") {
+    return list.sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0));
+  } else if (settings.order === "random") {
+    return list.sort(() => Math.random() - 0.5);
+  }
+  return list.sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0));
+}
 
-      for (let i = 0; i < loadedImgs.length; i++) {
-        const img = loadedImgs[i];
-        statusBox.innerText = `🎬 Renderizando foto ${i + 1} de ${loadedImgs.length}...`;
+function startSlideshow() {
+  if (slideTimer) clearInterval(slideTimer);
+  renderCurrentSlide(false);
+  slideTimer = setInterval(() => {
+    const ordered = getOrderedPhotos();
+    if (ordered.length > 1) {
+      currentSlideIndex = (currentSlideIndex + 1) % ordered.length;
+      renderCurrentSlide(false);
+    }
+  }, settings.duration * 1000);
+}
 
-        for (let f = 0; f < framesPerPhoto; f++) {
-          ctx.fillStyle = "#09090b";
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
+function renderCurrentSlide(immediate) {
+  const stage = document.getElementById("slide-stage");
+  if (!stage) return;
+  const empty = document.getElementById("empty-state");
+  const ordered = getOrderedPhotos();
 
-          const progress = f / framesPerPhoto;
-          const zoom = 1 + progress * 0.06;
+  if (ordered.length === 0) {
+    stage.innerHTML = "";
+    if (empty) {
+      stage.appendChild(empty);
+      empty.style.display = "block";
+    }
+    return;
+  }
 
-          const scale = Math.min(canvas.width / img.width, canvas.height / img.height) * 0.92 * zoom;
-          const w = img.width * scale;
-          const h = img.height * scale;
-          const x = (canvas.width - w) / 2;
-          const y = (canvas.height - h) / 2;
+  if (empty) empty.style.display = "none";
+  if (currentSlideIndex >= ordered.length) currentSlideIndex = 0;
 
-          ctx.drawImage(img, x, y, w, h);
+  const photo = ordered[currentSlideIndex];
+  const anim = settings.transition;
 
-          await new Promise(r => setTimeout(r, 1000 / fps));
-        }
+  const oldImgs = stage.querySelectorAll(".slide-img, .slide-name");
+  oldImgs.forEach((el) => {
+    if (el.classList.contains("slide-img")) {
+      el.className = "slide-img anim-" + anim + "-exit";
+      setTimeout(() => el.remove(), 800);
+    } else {
+      el.remove();
+    }
+  });
+
+  const img = document.createElement("img");
+  img.src = photo.imagem;
+  img.alt = photo.nome ? ("Foto de " + photo.nome) : "Foto da festa";
+  img.className = immediate ? ("slide-img anim-" + anim + "-active") : ("slide-img anim-" + anim + "-enter");
+  stage.appendChild(img);
+
+  if (photo.nome) {
+    const badge = document.createElement("div");
+    badge.className = "slide-name";
+    badge.textContent = "📸 " + photo.nome;
+    stage.appendChild(badge);
+  }
+
+  if (!immediate) {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        img.className = "slide-img anim-" + anim + "-active";
+      });
+    });
+  }
+}
+
+/* =====================================================================
+   MODO CONVIDADO: PROPORÇÃO ORIGINAL + RECORTE DO BRANCO + PINÇA/ARRASTE
+   ===================================================================== */
+let selectedFrameIndex = 0;
+let processedFrames = [];
+let frameDimensions = [];
+let userRawImage = null;
+
+let photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
+let isDragging = false;
+let lastPointer = { x: 0, y: 0 };
+
+function createCutoutFrame(rawImg, frameIdx) {
+  const maxSide = 1200;
+  const ratio = rawImg.width / rawImg.height;
+  let W, H;
+
+  if (ratio >= 1) {
+    W = maxSide;
+    H = Math.round(maxSide / ratio);
+  } else {
+    H = maxSide;
+    W = Math.round(maxSide * ratio);
+  }
+
+  frameDimensions[frameIdx] = { W, H };
+
+  const offCanvas = document.createElement("canvas");
+  offCanvas.width = W;
+  offCanvas.height = H;
+  const ctx = offCanvas.getContext("2d");
+  ctx.drawImage(rawImg, 0, 0, W, H);
+
+  const hole = FRAMES_CONFIG[frameIdx].hole;
+  const hx = Math.round(hole.x * W);
+  const hy = Math.round(hole.y * H);
+  const hw = Math.round(hole.w * W);
+  const hh = Math.round(hole.h * H);
+
+  const imgData = ctx.getImageData(hx, hy, hw, hh);
+  const data = imgData.data;
+
+  const visited = new Uint8Array(hw * hh);
+  const queue = [];
+
+  let bestIdx = Math.floor(hh / 2) * hw + Math.floor(hw / 2);
+  let bestSum = -1;
+  for (let y = Math.floor(hh * 0.25); y < Math.floor(hh * 0.75); y += 4) {
+    for (let x = Math.floor(hw * 0.25); x < Math.floor(hw * 0.75); x += 4) {
+      const idx = y * hw + x;
+      const p4 = idx * 4;
+      const sum = data[p4] + data[p4 + 1] + data[p4 + 2];
+      if (sum > bestSum) {
+        bestSum = sum;
+        bestIdx = idx;
+      }
+    }
+  }
+
+  queue.push(bestIdx);
+  visited[bestIdx] = 1;
+
+  const isNearWhite = (pxIdx) => {
+    const i = pxIdx * 4;
+    return data[i] > 230 && data[i + 1] > 230 && data[i + 2] > 230;
+  };
+
+  let head = 0;
+  while (head < queue.length) {
+    const curr = queue[head++];
+    if (!isNearWhite(curr)) continue;
+
+    const p4 = curr * 4;
+    data[p4 + 3] = 0;
+
+    const x = curr % hw;
+    const y = (curr - x) / hw;
+
+    if (x > 0 && !visited[curr - 1]) { visited[curr - 1] = 1; queue.push(curr - 1); }
+    if (x < hw - 1 && !visited[curr + 1]) { visited[curr + 1] = 1; queue.push(curr + 1); }
+    if (y > 0 && !visited[curr - hw]) { visited[curr - hw] = 1; queue.push(curr - hw); }
+    if (y < hh - 1 && !visited[curr + hw]) { visited[curr + hw] = 1; queue.push(curr + hw); }
+  }
+
+  ctx.putImageData(imgData, hx, hy);
+  return offCanvas;
+}
+
+function initGuestMode() {
+  initFirebase();
+  updateConnectionUI();
+
+  FRAMES_CONFIG.forEach((f, idx) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = f.src;
+    img.onload = () => {
+      processedFrames[idx] = createCutoutFrame(img, idx);
+      if (userRawImage) composeGuestImage();
+    };
+  });
+
+  setupCanvasDrag();
+}
+
+function selectFrame(idx) {
+  selectedFrameIndex = idx;
+  document.querySelectorAll(".frame-option").forEach((el, i) => {
+    el.classList.toggle("selected", i === idx);
+  });
+  photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
+  if (userRawImage) composeGuestImage();
+}
+
+function handleGuestPhoto(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      userRawImage = img;
+      photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
+      document.getElementById("guest-preview-wrap").style.display = "block";
+      document.getElementById("btn-send-photo").disabled = false;
+      document.getElementById("guest-feedback").innerText = "";
+      composeGuestImage();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetPhoto() {
+  photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
+  composeGuestImage();
+}
+
+function adjustPhoto(dnx, dny, dzoom) {
+  photoTransform.zoom = Math.max(1.0, Math.min(4.0, +(photoTransform.zoom + dzoom).toFixed(2)));
+  photoTransform.nx = Math.max(-1.5, Math.min(1.5, +(photoTransform.nx + dnx).toFixed(2)));
+  photoTransform.ny = Math.max(-1.5, Math.min(1.5, +(photoTransform.ny + dny).toFixed(2)));
+  composeGuestImage();
+}
+
+function getTouchDistance(touches) {
+  const dx = touches[0].clientX - touches[1].clientX;
+  const dy = touches[0].clientY - touches[1].clientY;
+  return Math.hypot(dx, dy);
+}
+
+function getTouchCenter(touches) {
+  return {
+    x: (touches[0].clientX + touches[1].clientX) / 2,
+    y: (touches[0].clientY + touches[1].clientY) / 2
+  };
+}
+
+function setupCanvasDrag() {
+  const canvas = document.getElementById("guest-canvas");
+  let pinchStartDist = 0;
+  let pinchStartZoom = 1.0;
+  let lastCenter = null;
+
+  const getCanvasScale = () => {
+    const rect = canvas.getBoundingClientRect();
+    const frameCfg = FRAMES_CONFIG[selectedFrameIndex];
+    const hw = Math.max(1, frameCfg.hole.w * rect.width);
+    const hh = Math.max(1, frameCfg.hole.h * rect.height);
+    return { rect, hw, hh };
+  };
+
+  canvas.addEventListener("touchstart", (e) => {
+    if (!userRawImage) return;
+    e.preventDefault();
+
+    if (e.touches.length === 1) {
+      isDragging = true;
+      pinchStartDist = 0;
+      lastPointer = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    } else if (e.touches.length >= 2) {
+      isDragging = false;
+      pinchStartDist = getTouchDistance(e.touches);
+      pinchStartZoom = photoTransform.zoom;
+      lastCenter = getTouchCenter(e.touches);
+    }
+  }, { passive: false });
+
+  canvas.addEventListener("touchmove", (e) => {
+    if (!userRawImage) return;
+    e.preventDefault();
+
+    const { hw, hh } = getCanvasScale();
+
+    if (e.touches.length === 1 && isDragging) {
+      const cx = e.touches[0].clientX;
+      const cy = e.touches[0].clientY;
+      const dx = cx - lastPointer.x;
+      const dy = cy - lastPointer.y;
+      lastPointer = { x: cx, y: cy };
+
+      photoTransform.nx = Math.max(-1.5, Math.min(1.5, photoTransform.nx + (dx / hw) * 1.8));
+      photoTransform.ny = Math.max(-1.5, Math.min(1.5, photoTransform.ny + (dy / hh) * 1.8));
+      composeGuestImage();
+    } else if (e.touches.length >= 2) {
+      const dist = getTouchDistance(e.touches);
+      const center = getTouchCenter(e.touches);
+
+      if (pinchStartDist > 0) {
+        const scaleFactor = dist / pinchStartDist;
+        photoTransform.zoom = Math.max(1.0, Math.min(4.0, pinchStartZoom * scaleFactor));
       }
 
-      recorder.stop();
+      if (lastCenter) {
+        const dx = center.x - lastCenter.x;
+        const dy = center.y - lastCenter.y;
+        photoTransform.nx = Math.max(-1.5, Math.min(1.5, photoTransform.nx + (dx / hw) * 1.8));
+        photoTransform.ny = Math.max(-1.5, Math.min(1.5, photoTransform.ny + (dy / hh) * 1.8));
+      }
+
+      lastCenter = center;
+      composeGuestImage();
     }
+  }, { passive: false });
+
+  canvas.addEventListener("touchend", (e) => {
+    if (e.touches.length === 0) {
+      isDragging = false;
+      pinchStartDist = 0;
+      lastCenter = null;
+    } else if (e.touches.length === 1) {
+      pinchStartDist = 0;
+      lastCenter = null;
+      isDragging = true;
+      lastPointer = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+  }, { passive: false });
+
+  canvas.addEventListener("mousedown", (e) => {
+    if (!userRawImage) return;
+    isDragging = true;
+    lastPointer = { x: e.clientX, y: e.clientY };
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    if (!isDragging || !userRawImage) return;
+    const { hw, hh } = getCanvasScale();
+    const dx = e.clientX - lastPointer.x;
+    const dy = e.clientY - lastPointer.y;
+    lastPointer = { x: e.clientX, y: e.clientY };
+
+    photoTransform.nx = Math.max(-1.5, Math.min(1.5, photoTransform.nx + (dx / hw) * 1.8));
+    photoTransform.ny = Math.max(-1.5, Math.min(1.5, photoTransform.ny + (dy / hh) * 1.8));
+    composeGuestImage();
+  });
+
+  window.addEventListener("mouseup", () => {
+    isDragging = false;
+  });
+}
+
+function composeGuestImage() {
+  const canvas = document.getElementById("guest-canvas");
+  const ctx = canvas.getContext("2d");
+  const frameCfg = FRAMES_CONFIG[selectedFrameIndex];
+  const frameCanvas = processedFrames[selectedFrameIndex];
+  const dims = frameDimensions[selectedFrameIndex] || { W: 900, H: 1200 };
+
+  canvas.width = dims.W;
+  canvas.height = dims.H;
+
+  ctx.clearRect(0, 0, dims.W, dims.H);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, dims.W, dims.H);
+
+  const hx = frameCfg.hole.x * dims.W;
+  const hy = frameCfg.hole.y * dims.H;
+  const hw = frameCfg.hole.w * dims.W;
+  const hh = frameCfg.hole.h * dims.H;
+  const hr = frameCfg.hole.r || 24;
+
+  if (userRawImage) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(hx, hy, hw, hh, hr);
+    ctx.clip();
+
+    const imgRatio = userRawImage.width / userRawImage.height;
+    const holeRatio = hw / hh;
+    let baseW, baseH;
+
+    if (imgRatio > holeRatio) {
+      baseH = hh;
+      baseW = baseH * imgRatio;
+    } else {
+      baseW = hw;
+      baseH = baseW / imgRatio;
+    }
+
+    const drawW = baseW * photoTransform.zoom;
+    const drawH = baseH * photoTransform.zoom;
+
+    const rangeX = Math.max(hw * 0.45, (drawW - hw) / 2);
+    const rangeY = Math.max(hh * 0.45, (drawH - hh) / 2);
+
+    const drawX = hx + (hw - drawW) / 2 + photoTransform.nx * rangeX;
+    const drawY = hy + (hh - drawH) / 2 + photoTransform.ny * rangeY;
+
+    ctx.drawImage(userRawImage, drawX, drawY, drawW, drawH);
+    ctx.restore();
+  }
+
+  if (frameCanvas) {
+    ctx.drawImage(frameCanvas, 0, 0, dims.W, dims.H);
+  }
+}
+
+/* Comprime a imagem final antes de enviar: no máximo 1000px no lado
+   maior, JPEG 0.75. Sem isso cada foto estouraria o Realtime Database. */
+function compressComposedImage() {
+  const src = document.getElementById("guest-canvas");
+  const maxSide = 1000;
+  const scale = Math.min(1, maxSide / Math.max(src.width, src.height));
+  const out = document.createElement("canvas");
+  out.width = Math.max(1, Math.round(src.width * scale));
+  out.height = Math.max(1, Math.round(src.height * scale));
+  out.getContext("2d").drawImage(src, 0, 0, out.width, out.height);
+  return out.toDataURL("image/jpeg", 0.75);
+}
+
+async function sendPhotoToTV() {
+  const nome = (document.getElementById("guest-name").value || "").trim();
+  const feedback = document.getElementById("guest-feedback");
+  const btn = document.getElementById("btn-send-photo");
+
+  if (!nome) {
+    feedback.innerText = "Escreva seu nome antes de enviar.";
+    feedback.style.color = "#f87171";
+    return;
+  }
+  if (!userRawImage) {
+    feedback.innerText = "Escolha ou tire uma foto primeiro.";
+    feedback.style.color = "#f87171";
+    return;
+  }
+  if (!firebaseReady || !fotosRef) {
+    feedback.innerText = "Sem conexão com o banco. Verifique sua internet e recarregue a página.";
+    feedback.style.color = "#f87171";
+    return;
+  }
+  if (!firebaseConnected) {
+    feedback.innerText = "Ainda conectando ao telão... Aguarde alguns segundos e toque em Enviar novamente.";
+    feedback.style.color = "#facc15";
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerText = "⏳ Enviando para o telão...";
+
+  try {
+    const imagem = compressComposedImage();
+    await fotosRef.push({
+      nome: nome.slice(0, 40),
+      moldura: selectedFrameIndex,
+      imagem: imagem,
+      criadoEm: firebase.database.ServerValue.TIMESTAMP,
+      status: "aprovada"
+    });
+    btn.disabled = false;
+    btn.innerText = "🚀 Enviar Outra Foto";
+    feedback.innerText = "✅ Foto enviada! Olhe para o telão!";
+    feedback.style.color = "#4ade80";
+  } catch (err) {
+    console.error("Falha ao enviar:", err);
+    btn.disabled = false;
+    btn.innerText = "🚀 Enviar Foto para o Telão";
+    feedback.innerText = "❌ Não consegui enviar. Verifique sua internet e tente de novo.";
+    feedback.style.color = "#f87171";
+  }
+}
+
+/* =====================================================================
+   PAINEL DO ADMINISTRADOR
+   ===================================================================== */
+function openAdminAuth() {
+  const typed = prompt("Digite a senha do administrador:");
+  if (typed === null) return;
+  if (typed === settings.password) {
+    refreshAdminGallery();
+    document.getElementById("admin-modal").style.display = "flex";
+  } else {
+    alert("Senha incorreta!");
+  }
+}
+
+function closeAdmin() {
+  document.getElementById("admin-modal").style.display = "none";
+}
+
+function applySettingsToUI() {
+  document.getElementById("cfg-duration").value = settings.duration;
+  document.getElementById("cfg-transition").value = settings.transition;
+  document.getElementById("cfg-order").value = settings.order;
+  document.getElementById("cfg-password").value = settings.password;
+}
+
+function saveSettings() {
+  settings.duration = Math.max(2, parseInt(document.getElementById("cfg-duration").value) || 5);
+  settings.transition = document.getElementById("cfg-transition").value;
+  settings.order = document.getElementById("cfg-order").value;
+  settings.password = document.getElementById("cfg-password").value || "arthur2026";
+  localStorage.setItem("festa_settings", JSON.stringify(settings));
+  /* Sincroniza tempo/transição/ordem com o telão via Firebase.
+     A senha NÃO é enviada ao banco. */
+  if (db) {
+    db.ref(CONFIG_PATH).set({
+      duration: settings.duration,
+      transition: settings.transition,
+      order: settings.order
+    }).catch((e) => console.error("Não consegui salvar a config no banco:", e));
+  }
+  startSlideshow();
+}
+
+function refreshAdminGallery() {
+  const container = document.getElementById("admin-photos-list");
+  if (!container) return;
+  const countEl = document.getElementById("photo-count");
+  countEl.innerText = photos.length;
+  container.innerHTML = "";
+
+  const ordered = getOrderedPhotos().concat(
+    photos.filter((p) => p.status !== "aprovada")
+      .sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0))
+  );
+  ordered.forEach((p) => {
+    const card = document.createElement("div");
+    card.className = "admin-photo-card";
+    const frameName = (FRAMES_CONFIG[p.moldura] || FRAMES_CONFIG[0]).name;
+    const badge = p.status === "aprovada"
+      ? '<span class="status-badge ok">No telão</span>'
+      : '<span class="status-badge off">Oculta</span>';
+    const toggleBtn = p.status === "aprovada"
+      ? `<button class="btn-mini btn-hide" onclick="setPhotoStatus('${p.id}', 'oculta')">Ocultar</button>`
+      : `<button class="btn-mini btn-approve" onclick="setPhotoStatus('${p.id}', 'aprovada')">Aprovar</button>`;
+    card.innerHTML =
+      '<img src="' + p.imagem + '" alt="Foto de ' + (p.nome || "convidado") + '">' +
+      '<div style="font-size:0.78rem; font-weight:700;">' + (p.nome || "Sem nome") + ' · ' + frameName + '</div>' +
+      badge +
+      '<div class="admin-photo-btns">' +
+        '<button class="btn-mini btn-wpp" onclick="shareWhatsApp(\'' + p.id + '\')">WhatsApp</button>' +
+        toggleBtn +
+        '<button class="btn-mini btn-del" onclick="removePhoto(\'' + p.id + '\')">Excluir</button>' +
+      '</div>';
+    container.appendChild(card);
+  });
+}
+
+function setPhotoStatus(id, status) {
+  if (!fotosRef) return;
+  fotosRef.child(id).update({ status: status }).catch((e) => {
+    console.error(e);
+    alert("Não consegui atualizar a foto. Verifique a conexão com o banco.");
+  });
+}
+
+async function removePhoto(id) {
+  if (!confirm("Remover esta foto do telão?")) return;
+  if (fotosRef) {
+    await fotosRef.child(id).remove().catch((e) => {
+      console.error(e);
+      alert("Não consegui remover a foto. Verifique a conexão com o banco.");
+    });
+  }
+  photos = photos.filter((p) => p.id !== id);
+  refreshAdminGallery();
+  renderCurrentSlide(true);
+}
+
+async function clearAllPhotos() {
+  if (!confirm("Tem certeza que deseja apagar TODAS as fotos da festa?")) return;
+  if (fotosRef) {
+    await fotosRef.remove().catch((e) => {
+      console.error(e);
+      alert("Não consegui limpar as fotos. Verifique a conexão com o banco.");
+    });
+  }
+  photos = [];
+  refreshAdminGallery();
+  renderCurrentSlide(true);
+}
+
+async function shareWhatsApp(id) {
+  const photo = photos.find((p) => p.id === id);
+  if (!photo) return;
+
+  try {
+    const res = await fetch(photo.imagem);
+    const blob = await res.blob();
+    const file = new File([blob], "lembranca-aniversario-arthur.jpg", { type: "image/jpeg" });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: "Aniversário do Arthur",
+        text: "Olha sua foto no telão do Aniversário do Arthur! 🎉⚽"
+      });
+    } else {
+      const a = document.createElement("a");
+      a.href = photo.imagem;
+      a.download = "lembranca-arthur.jpg";
+      a.click();
+      const msg = encodeURIComponent("Olha sua foto no telão do Aniversário do Arthur! 🎉⚽");
+      window.open("https://wa.me/?text=" + msg, "_blank");
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function exportSlideshowVideo() {
+  const ordered = getOrderedPhotos();
+  if (ordered.length === 0) {
+    alert("Não há fotos no slide para gerar o vídeo!");
+    return;
+  }
+
+  const statusBox = document.getElementById("export-status");
+  statusBox.style.display = "block";
+  statusBox.innerText = "🎬 Preparando renderização do vídeo... Não feche esta janela.";
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 1280;
+  canvas.height = 720;
+  const ctx = canvas.getContext("2d");
+
+  const loadedImgs = await Promise.all(ordered.map((p) => new Promise((res) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.src = p.imagem;
+  })));
+
+  const mimeTypes = [
+    "video/mp4;codecs=avc1",
+    "video/mp4",
+    "video/webm;codecs=vp9",
+    "video/webm"
+  ];
+  const chosenMime = mimeTypes.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+  const ext = chosenMime.includes("mp4") ? "mp4" : "webm";
+
+  const stream = canvas.captureStream(30);
+  const recorder = new MediaRecorder(stream, chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 5000000 } : {});
+  const chunks = [];
+
+  recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: chosenMime || "video/webm" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "retrospectiva-aniversario-arthur." + ext;
+    a.click();
+    statusBox.innerText = "✅ Vídeo gerado e baixado com sucesso (." + ext + ")!";
+  };
+
+  recorder.start();
+
+  const secondsPerPhoto = 2.5;
+  const fps = 30;
+  const framesPerPhoto = Math.round(secondsPerPhoto * fps);
+
+  for (let i = 0; i < loadedImgs.length; i++) {
+    const img = loadedImgs[i];
+    statusBox.innerText = "🎬 Renderizando foto " + (i + 1) + " de " + loadedImgs.length + "...";
+
+    for (let f = 0; f < framesPerPhoto; f++) {
+      ctx.fillStyle = "#09090b";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const progress = f / framesPerPhoto;
+      const zoom = 1 + progress * 0.06;
+
+      const scale = Math.min(canvas.width / img.width, canvas.height / img.height) * 0.92 * zoom;
+      const w = img.width * scale;
+      const h = img.height * scale;
+      const x = (canvas.width - w) / 2;
+      const y = (canvas.height - h) / 2;
+
+      ctx.drawImage(img, x, y, w, h);
+
+      await new Promise((r) => setTimeout(r, 1000 / fps));
+    }
+  }
+
+  recorder.stop();
+}
+
   </script>
 </body>
 </html>
