@@ -164,6 +164,23 @@
     }
     .adjust-controls button:active { background: #3f3f46; }
 
+    /* ================= SENHA DO ADMINISTRADOR (NA PÁGINA) ================= */
+    #admin-auth {
+      display: none; position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,0.7);
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    #admin-auth .auth-box {
+      background: #18181b; border: 1px solid #3f3f46; border-radius: 16px;
+      width: 100%; max-width: 380px; padding: 24px; text-align: center;
+    }
+    #admin-auth input {
+      width: 100%; padding: 12px; margin: 12px 0 8px; border-radius: 10px;
+      border: 1px solid #3f3f46; background: #09090b; color: #fff;
+      font-size: 1rem; text-align: center;
+    }
+    #admin-auth .auth-error { color: #f87171; font-weight: 700; min-height: 1.2em; margin: 4px 0 8px; }
+
     /* ================= MODAL DO ADMINISTRADOR ================= */
     #admin-modal {
       display: none; position: fixed; inset: 0; z-index: 100;
@@ -318,6 +335,18 @@
         🚀 Enviar Foto para o Telão
       </button>
       <p id="guest-feedback" style="text-align:center; margin-top:12px; font-weight:700; font-size:0.9rem;"></p>
+    </div>
+  </div>
+
+  <!-- ================= SENHA DO ADMINISTRADOR (NA PÁGINA) ================= -->
+  <div id="admin-auth">
+    <div class="auth-box">
+      <h3>⚙️ Painel do Administrador</h3>
+      <p style="color:#a1a1aa; margin: 8px 0 0;">Digite a senha do administrador:</p>
+      <input type="password" id="admin-password-input" placeholder="Senha" autocomplete="off" onkeydown="if(event.key==='Enter')checkAdminPassword()" />
+      <p class="auth-error" id="admin-auth-error"></p>
+      <button class="btn" style="width:100%;" onclick="checkAdminPassword()">Entrar</button>
+      <button class="btn btn-secondary" style="width:100%; margin-top:8px;" onclick="closeAdminAuth()">Cancelar</button>
     </div>
   </div>
 
@@ -1043,13 +1072,30 @@ async function sendPhotoToTV() {
    PAINEL DO ADMINISTRADOR
    ===================================================================== */
 function openAdminAuth() {
-  const typed = prompt("Digite a senha do administrador:");
-  if (typed === null) return;
+  const box = document.getElementById("admin-auth");
+  const input = document.getElementById("admin-password-input");
+  const err = document.getElementById("admin-auth-error");
+  if (err) err.textContent = "";
+  if (input) input.value = "";
+  if (box) box.style.display = "flex";
+  if (input) input.focus();
+}
+
+function closeAdminAuth() {
+  const box = document.getElementById("admin-auth");
+  if (box) box.style.display = "none";
+}
+
+function checkAdminPassword() {
+  const input = document.getElementById("admin-password-input");
+  const err = document.getElementById("admin-auth-error");
+  const typed = (input ? input.value : "").trim();
   if (typed === settings.password) {
-    refreshAdminGallery();
+    closeAdminAuth();
+    try { refreshAdminGallery(); } catch (e) { console.error(e); }
     document.getElementById("admin-modal").style.display = "flex";
-  } else {
-    alert("Senha incorreta!");
+  } else if (err) {
+    err.textContent = "Senha incorreta! Tente de novo.";
   }
 }
 
