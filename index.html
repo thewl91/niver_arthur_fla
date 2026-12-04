@@ -76,6 +76,7 @@
     }
     #qr-widget:hover { transform: scale(1.04); }
     #qrcode-box { padding: 4px; background: #fff; border-radius: 8px; }
+    #qrcode-box img { display: block; }
     #qr-widget span {
       margin-top: 8px; font-weight: 900; font-size: 0.78rem;
       text-transform: uppercase; text-align: center; color: #b91c1c;
@@ -269,7 +270,7 @@
     </div>
 
     <div id="qr-widget">
-      <div id="qrcode-box"></div>
+      <div id="qrcode-box"><img id="qr-img" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAlgAAAJYAQMAAACEqAqfAAAABlBMVEX///8AAABVwtN+AAAACXBIWXMAAA7EAAAOxAGVKw4bAAADOklEQVR4nO3dTW7CMBCGYVcsWHIEjpKjJUfLUTgCSxYIN/bM+K8O/RMJi/eTWpXaPNmN7IkJzhFCCCGEEELIWkZf5FEMHP11+X3ybSZXvbxjYWFh7WZN9udHY4Vc3dlflleDOmO00qQDFhYW1q+tOO8RLRk8+ltVvy7JCgmWvgULCwvrjaywpApWdizmYWFhYb2ndV9+bjp4ivXwnDxZ+GFhYWH9y9Lk+iUrsNyvkvXXrPN+uhfFwsLCerFVJNdCsa7LzyXWwmGRhtT/KoKFhYW1l9XEipvVwryWG+Jbp/W3YmFhYX1vVQXpkbRjVaSkfkmxa6ZjYWFh7W3py0Oc1K6/QuZYDScnva9lsynp9dKwsLCwtrAkvu3f57uGl9S/H6I0xgvH6f3dIxYWFta6lerXhw7LOQVf7B+dSnOcrFavemFhYWFtbaUh2T/6VAsl5zg2p1oY/1kfisfCwsLaxwpTdUJIWQtDwmpu1v699L+qyVhYWFh/sMKQlKSDt9R3DGd9Q8wjaqtrOSwsLKyXW2lBlWN99/qclWRSq7g0FhYW1j6W7B91B2m1sNw/nnUtZ5NHX0zun5nHwsLCWrPEcdaEymuvkGvaQ4bMbmzrFxYWFtZ+VhgSL+burOvu9J7hWU885DMPcXL/zAMWFhbWdpY4Tmrh14ZW+TyrOU0vslpXsbCwsJ5Z9jyFevCk1WvQcwqjT+WuX8GwsLCwtrLsnqGv7xiW6y+f6mCQJiudvf0jFhYW1vaWDt+r4f7ndHSwtxfFwsLC+t7SLaHsH4Mlz0333j5bI+dE5zTdWf1yWFhYWLtbzvaPUuDss835e2vy/lEv3D9zioWFhbWV1USsUAdv8XX5PJh8affsOQ9YWFhY61YqSFaUJO3zYAYv56ysZ4WFhYX1BtZkf+bnWYXkz9ZIBr2eTNdL98/MY2FhYW1l6UB75uGUul8hzf7xa/cLCwsL60/WQTvu9smacgcZrPA27VmtnLPCwsLC2sPK/a/ym0qt5x4dn1r0dbCwsLC2tjQ22H7Xn2TwsneUaqiXx8LCwvqtVcT2j0d9LfXLqzfE/wXP22PWn/bvsbCwsF5qEUIIIYQQQsjr8gn+pcj43569+wAAAABJRU5ErkJggg==" width="135" height="135" alt="QR Code para enviar foto"></div>
       <span><i id="connection-dot"></i>Escaneie para<br>mandar sua foto!</span>
     </div>
   </div>
@@ -543,18 +544,45 @@ function updateConnectionUI() {
 /* =====================================================================
    MODO TELÃO — QR fixo + escuta do banco em tempo real
    ===================================================================== */
+/* QR Code FIXO — agora é uma imagem embutida na própria página (data URI)
+   e não depende mais de biblioteca externa nem de arquivo separado: aparece
+   sempre, mesmo com a internet lenta. Se a imagem falhar, tenta gerar pela
+   biblioteca QRCode.js. */
 function renderFixedQRCode() {
+  const img = document.getElementById("qr-img");
   const box = document.getElementById("qrcode-box");
-  if (!box || typeof QRCode === "undefined") return;
-  box.innerHTML = "";
-  new QRCode(box, {
-    text: GUEST_URL,
-    width: 135,
-    height: 135,
-    colorDark: "#09090b",
-    colorLight: "#ffffff",
-    correctLevel: QRCode.CorrectLevel.M
-  });
+  if (!box) return;
+  if (img) {
+    if (img.complete) {
+      if (img.naturalWidth > 0) return; /* imagem carregou */
+    } else {
+      img.addEventListener("error", renderFixedQRCodeFallback);
+      return; /* ainda carregando; aparece sozinha quando carregar */
+    }
+  }
+  renderFixedQRCodeFallback();
+}
+
+function renderFixedQRCodeFallback() {
+  const box = document.getElementById("qrcode-box");
+  if (!box) return;
+  const draw = () => {
+    if (typeof QRCode === "undefined") return;
+    box.innerHTML = "";
+    new QRCode(box, {
+      text: GUEST_URL,
+      width: 135,
+      height: 135,
+      colorDark: "#09090b",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  };
+  if (typeof QRCode !== "undefined") { draw(); return; }
+  const s = document.createElement("script");
+  s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+  s.onload = draw;
+  document.head.appendChild(s);
 }
 
 function initTVMode() {
