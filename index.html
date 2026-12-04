@@ -472,6 +472,10 @@ window.addEventListener("DOMContentLoaded", () => {
     renderFixedQRCode();
     initTVMode();
     startSlideshow();
+    /* Atalho: ?admin=1 abre a caixa de senha sem precisar da engrenagem. */
+    if (urlParams.get("admin") === "1") {
+      setTimeout(openAdminAuth, 300);
+    }
   }
 });
 
