@@ -1220,10 +1220,17 @@ async function removePhoto(id) {
 async function clearAllPhotos() {
   if (!confirm("Tem certeza que deseja apagar TODAS as fotos da festa?")) return;
   if (fotosRef) {
-    await fotosRef.remove().catch((e) => {
-      console.error(e);
-      alert("Não consegui limpar as fotos. Verifique a conexão com o banco.");
-    });
+    /* Apaga uma foto por vez: as regras do banco só permitem apagar cada
+       foto em /niver-arthur/fotos/<id> — apagar a pasta inteira de uma
+       só vez é negado ("Permission denied") e as fotos voltavam ao
+       recarregar. */
+    const ids = photos.map((p) => p.id);
+    const results = await Promise.allSettled(ids.map((id) => fotosRef.child(id).remove()));
+    const falhas = results.filter((r) => r.status === "rejected").length;
+    if (falhas > 0) {
+      alert("Não consegui apagar " + falhas + " foto(s). Verifique a conexão com o banco.");
+      return;
+    }
   }
   photos = [];
   refreshAdminGallery();
