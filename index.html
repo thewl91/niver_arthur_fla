@@ -451,6 +451,7 @@ const isGuestMode = urlParams.get("enviar") === "1" || Boolean(urlParams.get("sa
 
 let photos = []; /* { id, nome, moldura, imagem, criadoEm, status } */
 let currentSlideIndex = 0;
+let pendingNewPhotoId = null; /* foto que acabou de chegar: o telão mostra ela na hora */
 let slideTimer = null;
 let settings = JSON.parse(localStorage.getItem("festa_settings")) || {
   duration: 5,
@@ -614,6 +615,13 @@ function initTVMode() {
     if (initialLoadDone && !seenPhotoIds.has(snap.key)) {
       seenPhotoIds.add(snap.key);
       showNewPhotoToast();
+      /* Foto nova no telão: mostra na hora (o slide pausa nela e depois
+         continua). O evento value logo depois atualiza a lista e dispara
+         a exibição; se a lista já tem a foto, mostra agora. */
+      pendingNewPhotoId = snap.key;
+      if (photos.some((p) => p.id === snap.key)) {
+        startSlideshow();
+      }
     }
   });
 
@@ -633,6 +641,18 @@ function initTVMode() {
     photos.forEach((p) => seenPhotoIds.add(p.id));
     if (currentSlideIndex >= photos.length) currentSlideIndex = 0;
     initialLoadDone = true;
+    if (pendingNewPhotoId) {
+      /* Foto nova que acabou de chegar: mostra ela agora — o slide pausa
+         nela pelo tempo cheio e depois o slideshow continua daí. Vale
+         para qualquer ordem (mais antiga, mais nova ou aleatória). */
+      const ordered = getOrderedPhotos();
+      if (ordered.some((p) => p.id === pendingNewPhotoId)) {
+        startSlideshow(); /* renderiza a foto nova e reinicia o timer */
+        refreshAdminGallery();
+        return;
+      }
+      pendingNewPhotoId = null;
+    }
     renderCurrentSlide(false);
     refreshAdminGallery();
   });
@@ -683,6 +703,12 @@ function renderCurrentSlide(immediate) {
   }
 
   if (empty) empty.style.display = "none";
+  /* Foto nova que acabou de chegar: mostra ela agora, em qualquer ordem */
+  if (pendingNewPhotoId) {
+    const idx = ordered.findIndex((p) => p.id === pendingNewPhotoId);
+    if (idx >= 0) currentSlideIndex = idx;
+    pendingNewPhotoId = null;
+  }
   if (currentSlideIndex >= ordered.length) currentSlideIndex = 0;
 
   const photo = ordered[currentSlideIndex];
