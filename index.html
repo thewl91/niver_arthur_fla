@@ -727,6 +727,9 @@ let selectedFrameIndex = 0;
 let processedFrames = [];
 let frameDimensions = [];
 let userRawImage = null;
+let sendingPhoto = false; // trava contra duplo toque no Enviar
+let lastSentHash = null; // hash da última foto enviada nesta sessão
+try { lastSentHash = sessionStorage.getItem("festa_last_sent_hash") || null; } catch (e) {}
 
 let photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
 let isDragging = false;
@@ -857,6 +860,39 @@ function handleGuestPhoto(event) {
 function resetPhoto() {
   photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
   composeGuestImage();
+}
+
+/* Limpa a foto depois do envio: para mandar outra, a pessoa precisa
+   escolher uma foto nova — evita reenviar a mesma sem querer. */
+function clearGuestPhoto() {
+  userRawImage = null;
+  photoTransform = { nx: 0, ny: 0, zoom: 1.0 };
+  const cam = document.getElementById("input-camera");
+  const gal = document.getElementById("input-gallery");
+  if (cam) cam.value = "";
+  if (gal) gal.value = "";
+  document.getElementById("guest-preview-wrap").style.display = "none";
+  const btn = document.getElementById("btn-send-photo");
+  btn.disabled = true;
+  btn.innerText = "🚀 Enviar Foto para o Telão";
+  composeGuestImage();
+}
+
+/* Hash da foto para evitar repetidas: a mesma imagem gera sempre o mesmo
+   hash, então enviar de novo só atualiza o registro, nunca duplica. */
+async function hashImageData(dataUrl) {
+  const payload = dataUrl.split(",")[1] || dataUrl;
+  try {
+    if (window.crypto && crypto.subtle && crypto.subtle.digest) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+  } catch (e) { /* cai para o hash simples abaixo */ }
+  let h = 0x811c9dc5;
+  for (let i = 0; i < payload.length; i++) {
+    h = Math.imul(h ^ payload.charCodeAt(i), 0x01000193) >>> 0;
+  }
+  return "fnv" + h.toString(16).padStart(8, "0");
 }
 
 function adjustPhoto(dnx, dny, dzoom) {
@@ -1052,6 +1088,7 @@ function compressComposedImage() {
 }
 
 async function sendPhotoToTV() {
+  if (sendingPhoto) return; // segundo toque enquanto envia: ignora
   const nome = (document.getElementById("guest-name").value || "").trim();
   const feedback = document.getElementById("guest-feedback");
   const btn = document.getElementById("btn-send-photo");
@@ -1077,28 +1114,44 @@ async function sendPhotoToTV() {
     return;
   }
 
+  sendingPhoto = true;
   btn.disabled = true;
   btn.innerText = "⏳ Enviando para o telão...";
 
   try {
     const imagem = compressComposedImage();
-    await fotosRef.push({
+    const hash = await hashImageData(imagem);
+    if (hash === lastSentHash) {
+      feedback.innerText = "⚠️ Essa foto já foi enviada! Escolha outra foto.";
+      feedback.style.color = "#facc15";
+      btn.disabled = false;
+      btn.innerText = "🚀 Enviar Foto para o Telão";
+      return;
+    }
+    /* Chave = hash da foto + moldura: mandar a mesma foto de novo só
+       atualiza o registro, nunca cria outra cópia no telão. */
+    const key = hash.slice(0, 24) + "-f" + selectedFrameIndex;
+    await fotosRef.child(key).set({
       nome: nome.slice(0, 40),
       moldura: selectedFrameIndex,
       imagem: imagem,
       criadoEm: firebase.database.ServerValue.TIMESTAMP,
-      status: "aprovada"
+      status: "aprovada",
+      hash: hash
     });
-    btn.disabled = false;
-    btn.innerText = "🚀 Enviar Outra Foto";
+    lastSentHash = hash;
+    try { sessionStorage.setItem("festa_last_sent_hash", hash); } catch (e) {}
     feedback.innerText = "✅ Foto enviada! Olhe para o telão!";
     feedback.style.color = "#4ade80";
+    clearGuestPhoto();
   } catch (err) {
     console.error("Falha ao enviar:", err);
     btn.disabled = false;
     btn.innerText = "🚀 Enviar Foto para o Telão";
     feedback.innerText = "❌ Não consegui enviar. Verifique sua internet e tente de novo.";
     feedback.style.color = "#f87171";
+  } finally {
+    sendingPhoto = false;
   }
 }
 
