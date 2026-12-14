@@ -252,6 +252,71 @@
     .status-badge.off { background: #71717a; }
     .btn-approve { background: #16a34a; }
     .btn-hide { background: #71717a; }
+
+    /* Nome obrigatório: aviso bem visível quando falta */
+    .guest-name-input.input-error {
+      border: 3px solid #ef4444;
+      box-shadow: 0 0 0 4px rgba(239,68,68,0.25);
+      animation: shake-x 0.4s ease;
+    }
+    @keyframes shake-x {
+      0%,100% { transform: translateX(0); }
+      25% { transform: translateX(-7px); }
+      50% { transform: translateX(7px); }
+      75% { transform: translateX(-4px); }
+    }
+    #name-error {
+      display: none; margin-top: 10px; padding: 12px 14px;
+      background: #7f1d1d; border: 2px solid #ef4444; border-radius: 12px;
+      color: #fff; font-weight: 900; font-size: 1rem; text-align: center;
+      line-height: 1.35;
+    }
+    #name-error.show { display: block; }
+    .name-hint { font-size: 0.8rem; color: #a1a1aa; margin-top: 8px; font-weight: 600; }
+
+    /* Botão do jogo Gol a Gol */
+    .btn-golagol {
+      margin-top: 14px; text-decoration: none; text-align: center;
+      background: linear-gradient(135deg, #e30613 0%, #7f1d1d 55%, #111 100%);
+      color: #fff; border: 2px solid #e30613;
+      font-size: 1rem; padding: 18px 14px; line-height: 1.3;
+      box-shadow: 0 10px 28px rgba(227,6,19,0.35);
+    }
+    .btn-golagol:active { transform: scale(0.97); }
+
+    /* ================= RESPONSIVO: PÁGINA DE ENVIAR ================= */
+    #screen-guest { padding: clamp(12px, 4vw, 28px) clamp(10px, 4vw, 24px) 60px; }
+    .guest-container { width: 100%; max-width: 480px; }
+    .guest-header h2 { font-size: clamp(1.25rem, 6vw, 1.7rem); }
+    .guest-header p { font-size: clamp(0.82rem, 3.6vw, 0.95rem); }
+    .card { padding: clamp(12px, 4vw, 20px); }
+    .frame-option img { height: clamp(84px, 26vw, 130px); }
+    .btn { font-size: clamp(0.85rem, 3.8vw, 0.95rem); }
+    .btn-success, .btn-golagol { font-size: clamp(0.92rem, 4.2vw, 1.05rem); }
+    #guest-canvas { max-height: min(420px, 55vh); }
+    img, canvas { max-width: 100%; }
+
+    /* Celulares bem estreitos */
+    @media (max-width: 360px) {
+      .frames-grid { gap: 8px; }
+      .photo-actions { grid-template-columns: 1fr; }
+      .adjust-controls { grid-template-columns: repeat(2, 1fr); }
+      .frame-option span { font-size: 0.72rem; }
+    }
+    /* Tablet e telas maiores: formulário mais largo e confortável */
+    @media (min-width: 768px) {
+      .guest-container { max-width: 640px; }
+      .frame-option img { height: 160px; }
+      #guest-canvas { max-height: 520px; }
+    }
+    @media (min-width: 1100px) {
+      .guest-container { max-width: 720px; }
+    }
+    /* Celular deitado: menos altura ocupada pelo cabeçalho */
+    @media (max-height: 500px) and (orientation: landscape) {
+      .guest-header { margin-bottom: 10px; }
+      #guest-canvas { max-height: 62vh; }
+    }
   </style>
 </head>
 <body>
@@ -298,9 +363,10 @@
       </div>
 
       <div class="card">
-        <div class="card">
-        <span class="step-title">2. Seu Nome</span>
-        <input type="text" id="guest-name" class="guest-name-input" maxlength="40" placeholder="Ex.: Arthur" autocomplete="name">
+        <span class="step-title">2. Seu Nome (obrigatório)</span>
+        <input type="text" id="guest-name" class="guest-name-input" maxlength="40" placeholder="Ex.: Arthur" autocomplete="name" oninput="clearNameError()">
+        <p class="name-hint">✏️ Escreva seu nome — ele aparece junto da sua foto no telão.</p>
+        <div id="name-error">⚠️ Falta o seu nome!<br>Escreva seu nome aqui em cima para poder enviar a foto.</div>
       </div>
 
       <div class="card">
@@ -336,6 +402,8 @@
         🚀 Enviar Foto para o Telão
       </button>
       <p id="guest-feedback" style="text-align:center; margin-top:12px; font-weight:700; font-size:0.9rem;"></p>
+
+      <a class="btn btn-golagol" href="https://thewl91.github.io/goal_x1/">⚽ DESAFIE ALGUÉM DA FESTA PARA UM JOGO!</a>
     </div>
   </div>
 
@@ -1113,6 +1181,13 @@ function compressComposedImage() {
   return out.toDataURL("image/jpeg", 0.75);
 }
 
+function clearNameError() {
+  const nameInput = document.getElementById("guest-name");
+  const nameError = document.getElementById("name-error");
+  if (nameInput && nameInput.value.trim()) nameInput.classList.remove("input-error");
+  if (nameError && nameInput && nameInput.value.trim()) nameError.classList.remove("show");
+}
+
 async function sendPhotoToTV() {
   if (sendingPhoto) return; // segundo toque enquanto envia: ignora
   const nome = (document.getElementById("guest-name").value || "").trim();
@@ -1120,8 +1195,16 @@ async function sendPhotoToTV() {
   const btn = document.getElementById("btn-send-photo");
 
   if (!nome) {
-    feedback.innerText = "Escreva seu nome antes de enviar.";
+    const nameInput = document.getElementById("guest-name");
+    const nameError = document.getElementById("name-error");
+    nameInput.classList.remove("input-error");
+    void nameInput.offsetWidth; // reinicia a animação de tremida
+    nameInput.classList.add("input-error");
+    if (nameError) nameError.classList.add("show");
+    feedback.innerText = "⚠️ Falta o seu nome! Escreva seu nome no passo 2 para enviar a foto.";
     feedback.style.color = "#f87171";
+    nameInput.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => { try { nameInput.focus(); } catch (e) {} }, 350);
     return;
   }
   if (!userRawImage) {
